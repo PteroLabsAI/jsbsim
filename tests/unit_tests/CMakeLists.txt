@@ -24,7 +24,8 @@ set(UNIT_TESTS FGColumnVector3Test
                FGTankTest
                FGPropulsionTest
                FGMSISTest
-               FGLogTest)
+               FGLogTest
+               FGTrimTest)
 
 
 foreach(test ${UNIT_TESTS})
