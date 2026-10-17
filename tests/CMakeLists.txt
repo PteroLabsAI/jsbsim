@@ -65,7 +65,8 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestBrushlessDCMotor
                  TestTumblingBody
                  TestRotorGroundEffect
-                 TestRotorZeroThrust)
+                 TestRotorZeroThrust
+                 TestStrutDamping)
 
 foreach(test ${PYTHON_TESTS})
   add_test(NAME ${test}
