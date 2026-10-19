@@ -34,6 +34,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestAeroFuncOutput
                  TestKinematic
                  TestTurboProp
+                 TestTurboPropEngineTemperature
                  TestEngineIndexedProps
                  TestExternalReactions
                  TestTurbine
