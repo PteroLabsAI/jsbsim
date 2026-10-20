@@ -35,8 +35,9 @@ IMPLICIT_MIDPOINT = 10
 SECONDS = 10.0
 # The direction NASA's tumbling brick case (Atmos_02) starts spinning about.
 AXIS = (10.0, 20.0, 30.0)
-# Up to 540 rad/s, a wreck spun by a strike: 2.25 rad a step.
-SPINS_RAD_S = (1.7, 17.0, 52.0, 540.0)
+# Up to 540 rad/s, a wreck spun by a strike: 2.25 rad a step. At 1440 rad/s,
+# 6 rad a step, Newton finds no solution for the tilted brick in one part.
+SPINS_RAD_S = (1.7, 17.0, 52.0, 540.0, 1440.0)
 # NASA's brick, the same brick with products of inertia, and a rod whose roll
 # inertia is about 1/72000 of its pitch and yaw inertia (slug*ft2). Chosen: the
 # products are smaller than the brick's moments row by row, so the inertia stays

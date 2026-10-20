@@ -619,7 +619,7 @@ public:
     FGColumnVector3 vUVWidot;
     FGColumnVector3 vOmegaPlanet;
     FGMatrix33 J;
-    FGColumnVector3 Moment;
+    FGMatrix33 Jinv;
     double SemiMajor;
     double SemiMinor;
     double GM; // Gravitational parameter
