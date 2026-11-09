@@ -75,7 +75,10 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestPropellerOutputs
                  TestPropellerGroundEffect
                  TestRotorMomentum
-                 TestFrictionIntegrators)
+                 TestFrictionIntegrators
+                 TestResetAccelerations
+                 TestGroundTrimNaN
+                 TestFirstPassVRP)
 
 foreach(test ${PYTHON_TESTS})
   add_test(NAME ${test}
