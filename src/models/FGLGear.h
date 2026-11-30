@@ -262,6 +262,13 @@ public:
   double  GetCompForce(void) const {
     return StrutForce - DamperMultiplier.value * StrutPerNormal;
   }
+  /** Gets the force in pounds the strut pushes with at rest at a compression
+      in feet: its spring, or its strut_force function with the compression
+      velocity at zero. Negative or zero, as GetCompForce, and zero at a
+      compression not above zero, off the ground. A property that another
+      model computes from the compression keeps its last value.
+      @param compression the compressed length in feet */
+  double  GetStaticStrutForce(double compression);
 
   /// Sets the weight-on-wheels flag.
   void SetWOW(bool wow) {WOW = wow;}
