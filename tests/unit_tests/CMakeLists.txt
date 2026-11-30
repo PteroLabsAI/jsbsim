@@ -24,6 +24,7 @@ set(UNIT_TESTS FGColumnVector3Test
                FGMSISTest
                FGLogTest
                FGTrimTest
+               FGLGearTest
                FGXMLFileReadTest)
 
 

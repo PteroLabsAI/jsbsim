@@ -684,6 +684,29 @@ void FGLGear::ComputeVerticalStrutForce()
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+double FGLGear::GetStaticStrutForce(double compression)
+{
+  // Off the ground JSBSim applies no strut force (GetBodyForces).
+  if (compression <= 0.0)
+    return 0.0;
+  if (!fStrutForce)
+    return min(-compression * kSpring, 0.0);
+
+  // The function reads the compression and its velocity through the
+  // properties tied to them, so they are set for it and then restored, also
+  // when it throws.
+  struct Restore {
+    FGLGear& gear;
+    const double length, speed;
+    ~Restore() { gear.compressLength = length; gear.compressSpeed = speed; }
+  } restore{*this, compressLength, compressSpeed};
+  compressLength = compression;
+  compressSpeed = 0.0;
+  return min(fStrutForce->GetValue(), 0.0);
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 double FGLGear::GetGearUnitPos(void) const
 {
   // hack to provide backward compatibility to gear/gear-pos-norm property
