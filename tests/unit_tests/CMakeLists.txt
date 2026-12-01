@@ -12,6 +12,7 @@ set(UNIT_TESTS FGColumnVector3Test
                FGInertialTest
                FGPropertyValueTest
                FGTableTest
+               FGFunctionTest
                FGRealValueTest
                FGParameterTest
                FGParameterValueTest
