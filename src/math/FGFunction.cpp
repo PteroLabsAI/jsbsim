@@ -28,7 +28,9 @@ Purpose: Stores various parameter types for functions
 INCLUDES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
 
+#include <cmath>
 #include <iomanip>
+#include <limits>
 #include <memory>
 
 #include "simgear/misc/strutils.hxx"
@@ -548,8 +550,34 @@ void FGFunction::Load(Element* el, FGPropertyValue* var, FGFDMExec* fdmex,
                };
       Parameters.push_back(new aFunc<decltype(f), 2>(f, fdmex, element, Prefix, var));
     } else if (operation == "mod") {
-      auto f = [](const decltype(Parameters)& p)->double {
-                 return static_cast<int>(p[0]->GetValue()) % static_cast<int>(p[1]->GetValue());
+      string ctxMsg = element->ReadFrom();
+      auto f = [ctxMsg](const decltype(Parameters)& p)->double {
+                 const double x = p[0]->GetValue();
+                 const double y = p[1]->GetValue();
+                 const double tx = std::trunc(x);
+                 const double ty = std::trunc(y);
+                 constexpr double lo = static_cast<double>((std::numeric_limits<int>::min)());
+                 constexpr double hi = static_cast<double>((std::numeric_limits<int>::max)());
+                 if (!std::isfinite(tx) || tx < lo || tx > hi ||
+                     !std::isfinite(ty) || ty < lo || ty > hi) {
+                   LogException err;
+                   err << ctxMsg << LogFormat::RED << LogFormat::BOLD
+                       << "The mod function operand is not a finite int ("
+                       << x << ", " << y << ").\n" << LogFormat::RESET;
+                   throw err;
+                 }
+                 const int a = static_cast<int>(tx);
+                 const int b = static_cast<int>(ty);
+                 if (b == 0) {
+                   LogException err;
+                   err << ctxMsg << LogFormat::RED << LogFormat::BOLD
+                       << "The mod function divisor (" << y
+                       << ") truncates to zero.\n" << LogFormat::RESET;
+                   throw err;
+                 }
+                 if (a == (std::numeric_limits<int>::min)() && b == -1)
+                   return 0.0;
+                 return static_cast<double>(a % b);
                };
       Parameters.push_back(new aFunc<decltype(f), 2>(f, fdmex, element, Prefix, var));
     } else if (operation == "fraction") {

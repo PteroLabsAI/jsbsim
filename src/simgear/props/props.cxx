@@ -1986,62 +1986,68 @@ SGPropertyNode::untie ()
   if (!_tied)
     return false;
 
-  switch (_type) {
-  case props::BOOL: {
-    bool val = getBoolValue();
+  try {
+    switch (_type) {
+    case props::BOOL: {
+      bool val = getBoolValue();
+      clearValue();
+      _type = props::BOOL;
+      _local_val.bool_val = val;
+      break;
+    }
+    case props::INT: {
+      int val = getIntValue();
+      clearValue();
+      _type = props::INT;
+      _local_val.int_val = val;
+      break;
+    }
+    case props::LONG: {
+      long val = getLongValue();
+      clearValue();
+      _type = props::LONG;
+      _local_val.long_val = val;
+      break;
+    }
+    case props::FLOAT: {
+      float val = getFloatValue();
+      clearValue();
+      _type = props::FLOAT;
+      _local_val.float_val = val;
+      break;
+    }
+    case props::DOUBLE: {
+      double val = getDoubleValue();
+      clearValue();
+      _type = props::DOUBLE;
+      _local_val.double_val = val;
+      break;
+    }
+    case props::STRING:
+    case props::UNSPECIFIED: {
+      std::string val = getStringValue();
+      clearValue();
+      _type = props::STRING;
+      _local_val.string_val = copy_string(val.c_str());
+      break;
+    }
+    case props::EXTENDED: {
+      SGRawExtended* val = static_cast<SGRawExtended*>(_value.val);
+      _value.val = 0;             // Prevent clearValue() from deleting
+      clearValue();
+      _type = props::EXTENDED;
+      _value.val = val->makeContainer();
+      delete val;
+      break;
+    }
+    case props::NONE:
+    default:
+      break;
+    }
+  } catch (...) {
+    // Untie is invoked from destructors (~FGFDMExec, ~FGFunction); detach the
+    // getter instead of propagating an exception into std::terminate().
     clearValue();
-    _type = props::BOOL;
-    _local_val.bool_val = val;
-    break;
-  }
-  case props::INT: {
-    int val = getIntValue();
-    clearValue();
-    _type = props::INT;
-    _local_val.int_val = val;
-    break;
-  }
-  case props::LONG: {
-    long val = getLongValue();
-    clearValue();
-    _type = props::LONG;
-    _local_val.long_val = val;
-    break;
-  }
-  case props::FLOAT: {
-    float val = getFloatValue();
-    clearValue();
-    _type = props::FLOAT;
-    _local_val.float_val = val;
-    break;
-  }
-  case props::DOUBLE: {
-    double val = getDoubleValue();
-    clearValue();
-    _type = props::DOUBLE;
-    _local_val.double_val = val;
-    break;
-  }
-  case props::STRING:
-  case props::UNSPECIFIED: {
-    std::string val = getStringValue();
-    clearValue();
-    _type = props::STRING;
-    _local_val.string_val = copy_string(val.c_str());
-    break;
-  }
-  case props::EXTENDED: {
-    SGRawExtended* val = static_cast<SGRawExtended*>(_value.val);
-    _value.val = 0;             // Prevent clearValue() from deleting
-    clearValue();
-    _type = props::EXTENDED;
-    _value.val = val->makeContainer();
-    delete val;
-    break;
-  }
-  case props::NONE:
-  default:
-    break;
   }
 
   _tied = false;
