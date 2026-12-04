@@ -236,8 +236,9 @@ void FGAccelerations::SetHoldDown(bool hd)
 // described in Catto's paper has been adapted accordingly.
 // The friction forces are resolved in the body frame relative to the origin
 // (Earth center).
-// The linear strut dampers are solved here too, as soft constraints along the
-// ground normal, so that the friction bounds follow the solved normal force.
+// The struts' linear dampers and springs are solved here too, as soft
+// constraints along the ground normal, so that the friction bounds follow the
+// solved normal force.
 // A row may push another body besides the aircraft (LagrangeMultiplier::Other),
 // which gives to it too, and hold the contact at that body's face speed; or two
 // bodies (Other2), as a body resting on another does.
