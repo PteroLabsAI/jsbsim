@@ -38,6 +38,7 @@ SENTRY
 INCLUDES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%*/
 
+#include <memory>
 #include <string>
 
 #include "models/propulsion/FGForce.h"
@@ -134,9 +135,10 @@ CLASS DOCUMENTATION
     end of the time step and are solved together with the friction forces, so
     that a large coefficient does not make the strut unstable. So is the spring
     of a strut_force function when a spring_coeff beside it declares its
-    stiffness; its damping stays explicit, in the function, which takes no
-    damping coefficient beside it. A square law damper and its spring stay
-    explicit.</li>
+    stiffness, as a number or, for a strut whose stiffness changes along its
+    stroke, as a function in lbs/ft read each step; its damping stays
+    explicit, in the function, which takes no damping coefficient beside it.
+    A square law damper and its spring stay explicit.</li>
     <li>The lateral/directional force acting on the aircraft through the landing
 
     gear (along the local frame X and Y axes) is calculated next. First, the
@@ -344,7 +346,8 @@ private:
   FGColumnVector3 vWhlVelVec, vGroundWhlVel;     // Velocity of this wheel
   FGColumnVector3 vGroundNormal;
   FGTable *ForceY_Table;
-  FGFunction *fStrutForce;
+  std::unique_ptr<FGFunction> fStrutForce;
+  std::unique_ptr<FGFunction> fSpringCoeff; // beside a strut_force function, its stiffness as a law
   double SteerAngle;
   double kSpring; // beside a strut_force function, the stiffness its spring is solved with
   double bDamp;

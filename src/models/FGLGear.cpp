@@ -106,7 +106,6 @@ FGLGear::FGLGear(Element* el, FGFDMExec* fdmex, int number, const struct Inputs&
 
   auto PropertyManager = fdmex->GetPropertyManager();
 
-  fStrutForce = 0;
   Element* strutForce = el->FindElement("strut_force");
   if (strutForce) {
     if (el->FindElement("damping_coeff") || el->FindElement("damping_coeff_rebound")) {
@@ -116,7 +115,7 @@ FGLGear::FGLGear(Element* el, FGFDMExec* fdmex, int number, const struct Inputs&
       throw err;
     }
     Element* springFunc = strutForce->FindElement("function");
-    fStrutForce = new FGFunction(fdmex, springFunc);
+    fStrutForce = std::make_unique<FGFunction>(fdmex, springFunc);
     // Its damping is in its function, explicit. A spring_coeff beside it is the
     // stiffness its spring is solved with, with the friction; without one the
     // function stays explicit.
@@ -146,7 +145,19 @@ FGLGear::FGLGear(Element* el, FGFDMExec* fdmex, int number, const struct Inputs&
       eDampTypeRebound = eDampType;
     }
   }
-  if (el->FindElement("spring_coeff"))
+  Element* springCoeff = el->FindElement("spring_coeff");
+  if (springCoeff && springCoeff->FindElement("function")) {
+    string unit = springCoeff->GetAttributeValue("unit");
+    if (!fStrutForce || !(unit.empty() || unit == "LBS/FT")
+        || springCoeff->GetNumDataLines() > 0 || springCoeff->GetNumElements() != 1) {
+      XMLLogException err(springCoeff);
+      err << "\nContact " << name << ": a spring_coeff given by a function holds"
+          << " only it, the stiffness in LBS/FT of the strut_force function beside it\n";
+      throw err;
+    }
+    fSpringCoeff = std::make_unique<FGFunction>(fdmex, springCoeff->FindElement("function"));
+  }
+  else if (springCoeff)
     kSpring = el->FindElementValueAsNumberConvertTo("spring_coeff", "LBS/FT");
   if (kSpring < 0.0 || bDamp < 0.0 || bDampRebound < 0.0) {
     XMLLogException err(el);
@@ -156,7 +167,7 @@ FGLGear::FGLGear(Element* el, FGFDMExec* fdmex, int number, const struct Inputs&
   }
 
   // A square law damper stays explicit, and its spring with it.
-  implicitDamping = fStrutForce ? kSpring > 0.0
+  implicitDamping = fStrutForce ? kSpring > 0.0 || fSpringCoeff
                                 : eDampType == dtLinear && eDampTypeRebound == dtLinear;
 
   if (el->FindElement("dynamic_friction"))
@@ -262,7 +273,6 @@ FGLGear::FGLGear(Element* el, FGFDMExec* fdmex, int number, const struct Inputs&
 FGLGear::~FGLGear()
 {
   delete ForceY_Table;
-  delete fStrutForce;
   Debug(1);
 }
 
@@ -747,7 +757,8 @@ void FGLGear::ComputeJacobian(const FGColumnVector3& vWhlContactVec)
   // Witkin, "Large Steps in Cloth Simulation", SIGGRAPH 1998), which an
   // explicit one rocks once the step nears the strut's period. Like
   // compressSpeed, it is zero in trim and at dt = 0. A strut_force function
-  // has only its spring here, with the stiffness its spring_coeff declares.
+  // has only its spring here, with the stiffness its spring_coeff declares,
+  // read at this step's compression when that is a law.
   if (implicitDamping && compressLength > 0.0 && in.TotalDeltaT > 0.0
       && !fdmex->GetTrimStatus()) {
     double strutPerNormal2 = StrutPerNormal * StrutPerNormal;
@@ -755,12 +766,19 @@ void FGLGear::ComputeJacobian(const FGColumnVector3& vWhlContactVec)
     double maxStrutSpeed = compressLength / in.TotalDeltaT;
     // lbs per ft/s, compressing and extending
     double damping[2] = {bDamp, bDampRebound};
+    double stiffness = fSpringCoeff ? fSpringCoeff->GetValue() : kSpring;
+    if (!(stiffness >= 0.0)) {
+      LogException err;
+      err << "\nContact " << name << ": its spring_coeff function reads " << stiffness
+          << " lbs/ft at a compression of " << compressLength << " ft\n";
+      throw err;
+    }
 
     DamperMultiplier.ForceJacobian = vGroundNormal;
     DamperMultiplier.LeverArm = vWhlContactVec;
     // A side that does not damp is held at zero by its bound below
     for (size_t side = 0; side < std::size(damping); side++) {
-      damping[side] += kSpring * in.TotalDeltaT;
+      damping[side] += stiffness * in.TotalDeltaT;
       DamperMultiplier.Compliance[side] = damping[side] > 0.0 ? strutPerNormal2 / damping[side] : 0.0;
     }
     DamperMultiplier.Max = damping[0] * maxStrutSpeed / StrutPerNormal;
