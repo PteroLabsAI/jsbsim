@@ -130,9 +130,13 @@ CLASS DOCUMENTATION
     forces are always negative - they are limited to values of zero or less. The
     gear force is simply the negative of the sum of the spring compression
     length times the spring coefficient and the gear velocity times the damping
-    coefficient. A linear damper takes the gear velocity at the end of the time
-    step and is solved together with the friction forces, so that a large
-    coefficient does not make the strut unstable.</li>
+    coefficient. A linear damper and its spring take the gear velocity at the
+    end of the time step and are solved together with the friction forces, so
+    that a large coefficient does not make the strut unstable. So is the spring
+    of a strut_force function when a spring_coeff beside it declares its
+    stiffness; its damping stays explicit, in the function, which takes no
+    damping coefficient beside it. A square law damper and its spring stay
+    explicit.</li>
     <li>The lateral/directional force acting on the aircraft through the landing
 
     gear (along the local frame X and Y axes) is calculated next. First, the
@@ -342,7 +346,7 @@ private:
   FGTable *ForceY_Table;
   FGFunction *fStrutForce;
   double SteerAngle;
-  double kSpring;
+  double kSpring; // beside a strut_force function, the stiffness its spring is solved with
   double bDamp;
   double bDampRebound;
   double compressLength;
@@ -356,7 +360,7 @@ private:
   double TakeoffDistanceTraveled;
   double TakeoffDistanceTraveled50ft;
   double LandingDistanceTraveled;
-  double MaximumStrutForce, StrutForce; // StrutForce excludes the solved damping
+  double MaximumStrutForce, StrutForce; // StrutForce excludes DamperMultiplier
   double StrutPerNormal; // strut force per unit of normal force
   double MaximumStrutTravel;
   double FCoeff;
@@ -377,7 +381,7 @@ private:
   bool isRetractable;
   bool Castered;
   bool StaticFriction;
-  bool implicitDamping; // linear damper, solved with the friction
+  bool implicitDamping; // spring and linear damper, or a strut_force's declared spring, solved with the friction
   std::string name;
   double AGL; // Height above ground level
 
@@ -389,7 +393,7 @@ private:
   double  maxSteerAngle;
 
   LagrangeMultiplier LMultiplier[3];
-  LagrangeMultiplier DamperMultiplier; // normal force of the damper
+  LagrangeMultiplier DamperMultiplier; // normal force the damper and spring add over the step
 
   // NO std::shared_ptr<FGGroundReactions> here, to avoid circular references
   // since FGGroundReactions owns the instances of FGLGear.
