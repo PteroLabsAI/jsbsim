@@ -4,7 +4,7 @@
 # stiffness: a light quadcopter standing on four contacts and kicked in roll
 # comes back to rest at a time step where its damper used to flip its roll rate
 # every step, or its spring, given by a coefficient or by a strut_force
-# function that declares its stiffness, to rock it.
+# function that declares its stiffness, as a number or as a law, to rock it.
 #
 # Copyright (c) 2026 Alexander Kalmykov
 #
@@ -27,7 +27,7 @@ from jsbsim import BaseError
 
 FT_TO_M = 0.3048
 N_M_PER_LBS_FT = 14.5939  # JSBSim's own factor (FGXMLElement.cpp)
-STANDARD_GRAVITY = 9.80665  # m/s2, only to start close to the rest height
+STANDARD_GRAVITY = 9.80665  # m/s2, for the rest height
 
 # A 1.4 kg quadcopter (the mass and inertia of the stock F450) on 4 contacts
 # at (+/-ARM, +/-ARM, -DROP) from its CG.
@@ -38,6 +38,12 @@ ARM_M = 0.158
 DROP_M = 0.060
 SPRING_N_M = 3000.0
 SPRING_LBS_FT = SPRING_N_M / N_M_PER_LBS_FT
+# Where each STRUCTURE contact rests
+SAG_M = MASS_KG * STANDARD_GRAVITY / (4 * SPRING_N_M)
+# Where the stiffness laws of the tests switch, in SAG_M: chosen between the
+# 0.52 that the first loaded step of a contact reaches from unloaded contacts
+# (measured, BOGEY) and the 0.87 a BOGEY contact rests at (cos SPLAY_DEG)
+LAW_SWITCH_SAGS = 0.75
 DT = 1/240
 # Roll damping rate 4*c*ARM**2/IXX = 526/s, i.e. 2.2/DT: an explicit damper
 # needs less than 2/DT.
@@ -74,12 +80,26 @@ def coefficients(damping_n_m_s):
       <damping_coeff unit="LBS/FT/SEC">{damping_n_m_s/N_M_PER_LBS_FT}</damping_coeff>'''
 
 
-def function(law, spring_lbs_ft=None):
-    declared = f'''
-      <spring_coeff unit="LBS/FT">{spring_lbs_ft}</spring_coeff>''' \
-        if spring_lbs_ft else ''
-    return lambda unit: f'''{declared}
+def function(law, spring_lbs_ft=None, spring_law=None):
+    def strut(unit):
+        declared = ''
+        if spring_lbs_ft:
+            declared = f'''
+      <spring_coeff unit="LBS/FT">{spring_lbs_ft}</spring_coeff>'''
+        if spring_law:
+            declared = f'''
+      <spring_coeff><function>{spring_law(unit)}</function></spring_coeff>'''
+        return f'''{declared}
       <strut_force><function>{law(unit)}</function></strut_force>'''
+    return strut
+
+
+def switching_law(below_lbs_ft, above_lbs_ft):
+    return lambda unit: f'''<ifthen>
+        <lt><property>{unit}/compression-ft</property>
+          <value>{LAW_SWITCH_SAGS*SAG_M/FT_TO_M}</value></lt>
+        <value>{below_lbs_ft}</value><value>{above_lbs_ft}</value>
+      </ifthen>'''
 
 
 def linear(damping_n_m_s):
@@ -92,7 +112,7 @@ def linear(damping_n_m_s):
 
 
 class TestStrutDamping(JSBSimTestCase):
-    def quad(self, strut, contact_type='STRUCTURE', dt=DT):
+    def quad(self, strut, contact_type='STRUCTURE', dt=DT, start_sag_m=SAG_M):
         contacts = ''
         for i, (x, y) in enumerate(((ARM_M, ARM_M), (ARM_M, -ARM_M),
                                     (-ARM_M, ARM_M), (-ARM_M, -ARM_M))):
@@ -131,8 +151,7 @@ class TestStrutDamping(JSBSimTestCase):
         fdm.load_model('quad', False)
         # North pole: no centrifugal nor Coriolis acceleration
         fdm['ic/lat-gc-deg'] = 90.0
-        sag_m = MASS_KG * STANDARD_GRAVITY / (4 * SPRING_N_M)
-        fdm['ic/h-agl-ft'] = (DROP_M - sag_m) / FT_TO_M
+        fdm['ic/h-agl-ft'] = (DROP_M - start_sag_m) / FT_TO_M
         fdm['ic/p-rad_sec'] = KICK_P_RAD_S
         fdm.run_ic()
         return fdm
@@ -144,10 +163,11 @@ class TestStrutDamping(JSBSimTestCase):
             p.append(fdm['velocities/p-rad_sec'])
         return p
 
-    def assert_comes_to_rest(self, strut):
+    def assert_comes_to_rest(self, strut, start_sag_m=SAG_M):
         for contact_type in ('STRUCTURE', 'BOGEY'):
             with self.subTest(contact_type=contact_type):
-                p = self.roll_rates(self.quad(strut, contact_type))
+                p = self.roll_rates(self.quad(strut, contact_type,
+                                              start_sag_m=start_sag_m))
                 self.assertLess(max(abs(x) for x in p[len(p)//2:]),
                                 REST_P_RAD_S)
 
@@ -160,6 +180,28 @@ class TestStrutDamping(JSBSimTestCase):
     def test_lightly_damped_function_comes_to_rest(self):
         self.assert_comes_to_rest(function(linear(LIGHT_DAMPING_N_M_S),
                                            SPRING_LBS_FT))
+
+    def test_stiffness_law_is_read_at_each_step(self):
+        # From unloaded contacts: they first touch below the switch and rest
+        # above it, so a law read only at the first touch reads the wrong side.
+        # Stiff where they rest: they come to rest
+        self.assert_comes_to_rest(function(linear(LIGHT_DAMPING_N_M_S),
+                                           spring_law=switching_law(0, SPRING_LBS_FT)),
+                                  start_sag_m=0)
+        # Stiff only where they first touch: the spring stays explicit and rocks
+        p = self.roll_rates(self.quad(function(
+            linear(LIGHT_DAMPING_N_M_S), spring_law=switching_law(SPRING_LBS_FT, 0)),
+            start_sag_m=0))
+        self.assertGreater(max(abs(x) for x in p[len(p)//2:]), REST_P_RAD_S)
+
+    def test_stiffness_law_reading_no_stiffness_is_refused(self):
+        for case, law in {'negative': f'<value>{-SPRING_LBS_FT}</value>',
+                          'not a number': '<pow><value>-1</value><value>0.5</value></pow>'}.items():
+            with self.subTest(case=case):
+                fdm = self.quad(function(linear(LIGHT_DAMPING_N_M_S),
+                                         spring_law=lambda unit: law))
+                with self.assertRaises(BaseError):
+                    self.roll_rates(fdm)
 
     def test_spring_is_untouched(self):
         fdm = self.quad(coefficients(STIFF_DAMPING_N_M_S))
@@ -210,6 +252,17 @@ class TestStrutDamping(JSBSimTestCase):
             'damping beside a function':
                 lambda unit: function(linear(LIGHT_DAMPING_N_M_S))(unit) + '''
       <damping_coeff unit="LBS/FT/SEC">1</damping_coeff>''',
+            'law beside no strut_force': lambda unit: f'''
+      <spring_coeff><function><value>{SPRING_LBS_FT}</value></function></spring_coeff>''',
+            'law in another unit':
+                lambda unit: function(linear(LIGHT_DAMPING_N_M_S))(unit) + f'''
+      <spring_coeff unit="N/M"><function><value>{SPRING_N_M}</value></function></spring_coeff>''',
+            'law beside a number':
+                lambda unit: function(linear(LIGHT_DAMPING_N_M_S))(unit) + f'''
+      <spring_coeff unit="LBS/FT">{SPRING_LBS_FT}<function><value>{SPRING_LBS_FT}</value></function></spring_coeff>''',
+            'two laws':
+                lambda unit: function(linear(LIGHT_DAMPING_N_M_S))(unit) + f'''
+      <spring_coeff><function><value>{SPRING_LBS_FT}</value></function><function><value>0</value></function></spring_coeff>''',
         }
         for case, strut in refused.items():
             with self.subTest(case=case), self.assertRaises(BaseError):
