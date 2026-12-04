@@ -129,6 +129,7 @@ bool FGFCS::InitModel(void)
 
   DaCmd = DeCmd = DrCmd = DfCmd = DsbCmd = DspCmd = 0;
   PTrimCmd = YTrimCmd = RTrimCmd = 0.0;
+  GearCmd = GearPos = 1; // default to gear down, as on load
   TailhookPos = WingFoldPos = 0.0;
 
   for (i=0;i<NForms;i++) {

@@ -106,6 +106,24 @@ class TestKinematic(JSBSimTestCase):
         fdm.run()
         self.assertAlmostEqual(fdm['gear/gear-pos-norm'], 1.0)
 
+    def testGearDownAfterReset(self):
+        fdm = CreateFDM(self.sandbox)
+        fdm.load_model('p51d')
+        fdm.load_ic('reset01', True)
+        fdm.run_ic()
+        self.assertEqual(fdm['gear/gear-pos-norm'], 1.0)
+
+        # The gear raised, fully up.
+        fdm['gear/gear-cmd-norm'] = 0.0
+        fdm['gear/gear-pos-norm'] = 0.0
+
+        # A reset puts the gear down, as loading the model does: the
+        # <kinematic> system reads its position back from its output, so a
+        # gear left up would stay up after the reset.
+        fdm.reset_to_initial_conditions(0)
+        self.assertEqual(fdm['gear/gear-cmd-norm'], 1.0)
+        self.assertEqual(fdm['gear/gear-pos-norm'], 1.0)
+
     def testKinematicSetInitialValue(self):
         fdm = CreateFDM(self.sandbox)
         fdm.load_model('p51d')
