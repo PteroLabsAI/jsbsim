@@ -1,8 +1,10 @@
 # TestStrutDamping.py
 #
-# Check that the linear damper of a contact is stable whatever its damping: a
-# light quadcopter standing on four contacts and kicked in roll comes back to
-# rest at a time step where the damper used to flip its roll rate every step.
+# Check that the strut of a contact is stable whatever its damping and its
+# stiffness: a light quadcopter standing on four contacts and kicked in roll
+# comes back to rest at a time step where its damper used to flip its roll rate
+# every step, or its spring, given by a coefficient or by a strut_force
+# function that declares its stiffness, to rock it.
 #
 # Copyright (c) 2026 Alexander Kalmykov
 #
@@ -21,6 +23,7 @@
 #
 
 from JSBSim_utils import JSBSimTestCase, RunTest
+from jsbsim import BaseError
 
 FT_TO_M = 0.3048
 N_M_PER_LBS_FT = 14.5939  # JSBSim's own factor (FGXMLElement.cpp)
@@ -34,6 +37,7 @@ IZZ_KG_M2 = 0.0252
 ARM_M = 0.158
 DROP_M = 0.060
 SPRING_N_M = 3000.0
+SPRING_LBS_FT = SPRING_N_M / N_M_PER_LBS_FT
 DT = 1/240
 # Roll damping rate 4*c*ARM**2/IXX = 526/s, i.e. 2.2/DT: an explicit damper
 # needs less than 2/DT.
@@ -41,40 +45,59 @@ STIFF_DAMPING_N_M_S = 100.0
 # 0.013/FINE_DT, well under that limit
 SOFT_DAMPING_N_M_S = 30.0
 FINE_DT = 1/12000
+# A damping ratio of 0.25 of the roll mode, sqrt(4*k*ARM**2/IXX) = 126 rad/s
+# or 0.52/DT: with an explicit spring p still swings past 0.28 rad/s in the
+# second half of SETTLE_S.
+LIGHT_DAMPING_N_M_S = 12.0
+SQUARE_DAMPING_LBS_FT2_S2 = 1.0  # chosen
 KICK_P_RAD_S = 0.5
 SETTLE_S = 1.0
 SOFT_RUN_S = 0.25
 # The explicit damper flips p by +/-0.24 rad/s every step, forever
 REST_P_RAD_S = 1E-3
-# Both dampers are first order in time: here they differ by 0.5% (STRUCTURE)
-# and 0.7% (BOGEY) of the kick, while a BOGEY damping 13% off, as from a
-# wrong strut-to-normal projection, differs by 3.7%.
+# Both struts are first order in time: here they differ by 0.3% (STRUCTURE)
+# and 0.5% (BOGEY) of the kick, while a BOGEY damping 13% off, as from a
+# wrong strut-to-normal projection, differs by 2.7%.
 SOFT_TOLERANCE = 0.015
 SPLAY_DEG = 30.0  # leg tilt of the BOGEY variant, so that strut != normal
+# An explicit spring lifts a contact off the ground by 0.25 s, from where the
+# motion goes its own way
+EXPLICIT_RUN_S = 0.1
+# How far a square law function and the same law given by coefficients part
+# over EXPLICIT_RUN_S, measured: under 1E-15 of the kick
+EXPLICIT_TOLERANCE = 1E-6
+
+
+def coefficients(damping_n_m_s):
+    return lambda unit: f'''
+      <spring_coeff unit="LBS/FT">{SPRING_LBS_FT}</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">{damping_n_m_s/N_M_PER_LBS_FT}</damping_coeff>'''
+
+
+def function(law, spring_lbs_ft=None):
+    declared = f'''
+      <spring_coeff unit="LBS/FT">{spring_lbs_ft}</spring_coeff>''' \
+        if spring_lbs_ft else ''
+    return lambda unit: f'''{declared}
+      <strut_force><function>{law(unit)}</function></strut_force>'''
+
+
+def linear(damping_n_m_s):
+    return lambda unit: f'''<sum>
+        <product><value>{-SPRING_LBS_FT}</value>
+          <property>{unit}/compression-ft</property></product>
+        <product><value>{-damping_n_m_s/N_M_PER_LBS_FT}</value>
+          <property>{unit}/compression-velocity-fps</property></product>
+      </sum>'''
 
 
 class TestStrutDamping(JSBSimTestCase):
-    def quad(self, damping, dt, contact_type='STRUCTURE', explicit=False):
-        k = SPRING_N_M / N_M_PER_LBS_FT
-        c = damping / N_M_PER_LBS_FT
+    def quad(self, strut, contact_type='STRUCTURE', dt=DT):
         contacts = ''
         for i, (x, y) in enumerate(((ARM_M, ARM_M), (ARM_M, -ARM_M),
                                     (-ARM_M, ARM_M), (-ARM_M, -ARM_M))):
-            if explicit:
-                # JSBSim leaves <strut_force> functions explicit
-                unit = f'contact/unit[{i}]' if contact_type == 'STRUCTURE' \
-                    else f'gear/unit[{i}]'
-                strut = f'''
-      <strut_force><function><sum>
-        <product><value>{-k}</value>
-          <property>{unit}/compression-ft</property></product>
-        <product><value>{-c}</value>
-          <property>{unit}/compression-velocity-fps</property></product>
-      </sum></function></strut_force>'''
-            else:
-                strut = f'''
-      <spring_coeff unit="LBS/FT">{k}</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">{c}</damping_coeff>'''
+            unit = f'contact/unit[{i}]' if contact_type == 'STRUCTURE' \
+                else f'gear/unit[{i}]'
             splay = SPLAY_DEG if y > 0 else -SPLAY_DEG
             contacts += f'''
     <contact type="{contact_type}" name="C{i}">
@@ -82,7 +105,7 @@ class TestStrutDamping(JSBSimTestCase):
       <orientation unit="DEG"><roll>{splay}</roll><pitch>0</pitch><yaw>0</yaw></orientation>
       <static_friction>0.8</static_friction>
       <dynamic_friction>0.5</dynamic_friction>
-      <rolling_friction>0.02</rolling_friction>{strut}
+      <rolling_friction>0.02</rolling_friction>{strut(unit)}
     </contact>'''
 
         with open('quad.xml', 'w') as f:
@@ -114,42 +137,83 @@ class TestStrutDamping(JSBSimTestCase):
         fdm.run_ic()
         return fdm
 
-    def roll_rates(self, fdm, seconds):
+    def roll_rates(self, fdm, seconds=SETTLE_S):
         p = []
         for _ in range(round(seconds / fdm.get_delta_t())):
             fdm.run()
             p.append(fdm['velocities/p-rad_sec'])
         return p
 
-    def test_stiff_damper_comes_to_rest(self):
+    def assert_comes_to_rest(self, strut):
         for contact_type in ('STRUCTURE', 'BOGEY'):
             with self.subTest(contact_type=contact_type):
-                fdm = self.quad(STIFF_DAMPING_N_M_S, DT, contact_type)
-                p = self.roll_rates(fdm, SETTLE_S)
+                p = self.roll_rates(self.quad(strut, contact_type))
                 self.assertLess(max(abs(x) for x in p[len(p)//2:]),
                                 REST_P_RAD_S)
 
+    def test_stiff_damper_comes_to_rest(self):
+        self.assert_comes_to_rest(coefficients(STIFF_DAMPING_N_M_S))
+
+    def test_lightly_damped_spring_comes_to_rest(self):
+        self.assert_comes_to_rest(coefficients(LIGHT_DAMPING_N_M_S))
+
+    def test_lightly_damped_function_comes_to_rest(self):
+        self.assert_comes_to_rest(function(linear(LIGHT_DAMPING_N_M_S),
+                                           SPRING_LBS_FT))
+
     def test_spring_is_untouched(self):
-        fdm = self.quad(STIFF_DAMPING_N_M_S, DT)
-        self.roll_rates(fdm, SETTLE_S)
+        fdm = self.quad(coefficients(STIFF_DAMPING_N_M_S))
+        self.roll_rates(fdm)
         # At rest each contact carries a quarter of the weight
         weight = fdm['forces/fbz-weight-lbs']
-        k = SPRING_N_M / N_M_PER_LBS_FT
         for i in range(4):
             compression = fdm[f'contact/unit[{i}]/compression-ft']
-            self.assertAlmostEqual(4*k*compression/weight, 1.0, delta=1E-5)
+            self.assertAlmostEqual(4*SPRING_LBS_FT*compression/weight, 1.0,
+                                   delta=1E-5)
 
     def test_soft_damper_matches_explicit(self):
+        # A strut_force function without a spring_coeff stays explicit
         for contact_type in ('STRUCTURE', 'BOGEY'):
             with self.subTest(contact_type=contact_type):
-                implicit = self.roll_rates(
-                    self.quad(SOFT_DAMPING_N_M_S, FINE_DT, contact_type),
+                implicit = self.roll_rates(self.quad(
+                    coefficients(SOFT_DAMPING_N_M_S), contact_type, FINE_DT),
                     SOFT_RUN_S)
-                explicit = self.roll_rates(
-                    self.quad(SOFT_DAMPING_N_M_S, FINE_DT, contact_type, True),
-                    SOFT_RUN_S)
+                explicit = self.roll_rates(self.quad(
+                    function(linear(SOFT_DAMPING_N_M_S)), contact_type,
+                    FINE_DT), SOFT_RUN_S)
                 diff = max(abs(a - b) for a, b in zip(implicit, explicit))
                 self.assertLess(diff, SOFT_TOLERANCE*KICK_P_RAD_S)
+
+    def test_function_without_spring_coeff_stays_explicit(self):
+        # As a square law damper does, spring included
+        damping = SQUARE_DAMPING_LBS_FT2_S2
+        square = lambda unit: f'''
+      <spring_coeff unit="LBS/FT">{SPRING_LBS_FT}</spring_coeff>
+      <damping_coeff type="SQUARE" unit="LBS/FT2/SEC2">{damping}</damping_coeff>'''
+        undeclared = function(lambda unit: f'''<sum>
+        <product><value>{-SPRING_LBS_FT}</value>
+          <property>{unit}/compression-ft</property></product>
+        <product><value>{-damping}</value>
+          <property>{unit}/compression-velocity-fps</property>
+          <abs><property>{unit}/compression-velocity-fps</property></abs>
+        </product>
+      </sum>''')
+        explicit = self.roll_rates(self.quad(square), EXPLICIT_RUN_S)
+        diff = max(abs(a - b) for a, b in zip(
+            explicit, self.roll_rates(self.quad(undeclared), EXPLICIT_RUN_S)))
+        self.assertLess(diff, EXPLICIT_TOLERANCE*KICK_P_RAD_S)
+
+    def test_coefficient_it_cannot_solve_is_refused(self):
+        refused = {
+            'negative spring': lambda unit: f'''
+      <spring_coeff unit="LBS/FT">{-SPRING_LBS_FT}</spring_coeff>''',
+            'damping beside a function':
+                lambda unit: function(linear(LIGHT_DAMPING_N_M_S))(unit) + '''
+      <damping_coeff unit="LBS/FT/SEC">1</damping_coeff>''',
+        }
+        for case, strut in refused.items():
+            with self.subTest(case=case), self.assertRaises(BaseError):
+                self.quad(strut)
 
 
 RunTest(TestStrutDamping)
