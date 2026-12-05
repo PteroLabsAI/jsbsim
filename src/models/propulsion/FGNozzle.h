@@ -68,6 +68,11 @@ CLASS DOCUMENTATION
 </pre>
 
     All parameters MUST be specified.  
+
+<h3>Properties:</h3>
+<pre>
+    <b>propulsion/engine[N]/nozzle-area-sqft</b> - The area at the exit plane, read only.
+</pre>
     @author Jon S. Berndt
 */
 
@@ -83,6 +88,8 @@ public:
   ~FGNozzle();
 
   double Calculate(double vacThrust);
+  /// The nozzle area at the exit plane in ft^2.
+  double GetArea(void) const { return Area; }
   std::string GetThrusterLabels(int id, const std::string& delimeter);
   std::string GetThrusterValues(int id, const std::string& delimeter);
 
