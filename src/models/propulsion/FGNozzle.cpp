@@ -60,6 +60,9 @@ FGNozzle::FGNozzle(FGFDMExec* FDMExec, Element* nozzle_element, int num)
     throw err;
   }
 
+  FDMExec->GetPropertyManager()->Tie(CreateIndexedPropertyName("propulsion/engine", EngineNum) + "/nozzle-area-sqft",
+                                     this, &FGNozzle::GetArea);
+
   Thrust = 0;
   Type = ttNozzle;
 

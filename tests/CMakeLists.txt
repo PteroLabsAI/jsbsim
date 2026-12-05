@@ -26,6 +26,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestScriptOutput
                  CheckSimTimeReset
                  TestHoldDown
+                 TestNozzle
                  CheckTrim
                  TestChannelRate
                  TestC310WingLeveler
