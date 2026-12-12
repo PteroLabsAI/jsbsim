@@ -93,6 +93,11 @@ CLASS DOCUMENTATION
   Not all thruster types can be matched with a given engine type.  See the class
   documentation for engine and thruster classes.
 </pre>     
+<h3>Properties:</h3>
+<pre>
+    <b>propulsion/engine[N]/cut</b> - While 1, the engine makes no power and
+        burns no propellant, and its thruster stops. A reset sets it to 0.
+</pre>
     @author Jon S. Berndt
 */
 
@@ -151,6 +156,7 @@ public:
   virtual bool   GetStarved(void) const { return Starved; }
   virtual bool   GetRunning(void) const { return Running; }
   virtual bool   GetCranking(void) const { return Cranking; }
+  bool GetCut(void) const { return Cut; }
 
   virtual void SetStarved(bool tt) { Starved = tt; }
   virtual void SetStarved(void)    { Starved = true; }
@@ -169,6 +175,10 @@ public:
 
   /** Calculates the thrust of the engine, and other engine functions. */
   virtual void Calculate(void) = 0;
+
+  /** Zeroes the power, the propellant flow and the thruster's output, in place
+      of Calculate() while the engine is cut. */
+  virtual void Stop(void);
 
   virtual double GetThrust(void) const;
     
@@ -214,6 +224,7 @@ protected:
   bool  Running;
   bool  Cranking;
   bool  FuelFreeze;
+  bool  Cut;
 
   double FuelFlow_gph;
   double FuelFlow_pph;

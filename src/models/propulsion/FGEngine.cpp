@@ -85,7 +85,16 @@ void FGEngine::ResetToIC(void)
   FuelFlowRate = 0.0;
   FuelFreeze = false;
   FuelUsedLbs = 0.0;
+  Cut = false;
   Thruster->ResetToIC();
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+void FGEngine::Stop(void)
+{
+  FuelFlowRate = FuelFlow_gph = FuelFlow_pph = 0.0;
+  Thruster->Stop();
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -242,6 +251,8 @@ bool FGEngine::Load(FGFDMExec *exec, Element *engine_element)
   PropertyManager->Tie( property_name.c_str(), this, &FGEngine::GetFuelFlowRateGPH);
   property_name = base_property_name + "/fuel-used-lbs";
   PropertyManager->Tie( property_name.c_str(), this, &FGEngine::GetFuelUsedLbs);
+  property_name = base_property_name + "/cut";
+  PropertyManager->Tie( property_name.c_str(), &Cut);
 
   PostLoad(engine_element, exec, to_string((int)EngineNumber));
 

@@ -250,6 +250,13 @@ public:
   /// Reset the initial conditions.
   void ResetToIC(void);
 
+  /// Stops the rotor and its transmission.
+  void Stop(void) {
+    FGThruster::Stop();
+    InitDynamics();
+    if (Transmission) Transmission->ResetToIC();
+  }
+
   /// Returns the power required by the rotor.
   double GetPowerRequired(void) { return PowerRequired; }
 

@@ -232,6 +232,7 @@ public:
   std::string GetEngineValues(const std::string& delimiter);
 
   void Calculate(void);
+  void Stop(void) { HP = 0.0; FGEngine::Stop(); }
   double GetPowerAvailable(void) const {return (HP * hptoftlbssec);}
   double CalcFuelNeed(void);
 
