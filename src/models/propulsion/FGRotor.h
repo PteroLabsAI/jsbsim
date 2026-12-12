@@ -250,11 +250,14 @@ public:
   /// Reset the initial conditions.
   void ResetToIC(void);
 
-  /// Stops the rotor and its transmission.
+  /// Stops the rotor and its transmission. Its flow, flapping and downwash are
+  /// the model's at its slowest turn, where it makes no force.
   void Stop(void) {
-    FGThruster::Stop();
-    InitDynamics();
     if (Transmission) Transmission->ResetToIC();
+    RPM = 0.0;
+    CalcRotorState();
+    FGThruster::Stop();
+    RPM = Omega = EngineRPM = 0.0;
   }
 
   /// Returns the power required by the rotor.

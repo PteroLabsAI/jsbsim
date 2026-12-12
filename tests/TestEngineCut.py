@@ -36,9 +36,9 @@ PROPELLANT = ['propulsion/total-fuel-lbs', 'propulsion/total-oxidizer-lbs']
 PROPELLER_OUTPUTS = ['thrust-coefficient', 'prop-induced-velocity_fps',
                      'propeller-power-ftlbps', 'propeller-torque-ftlb']
 
-# pterolabs: our rpm_governor.xml switches the governor on from the throttle (PX4 auto-activation).
-AH1S_INPUTS = {'fcs/rpm-governor-active-norm': 1.0,
-               'fcs/throttle-cmd-norm[0]': 1.0}
+TURBINE_INPUTS = {'fcs/throttle-cmd-norm[0]': 0.5,
+                  'fcs/throttle-cmd-norm[1]': 0.5}
+AH1S_INPUTS = {'fcs/throttle-cmd-norm[0]': 1.0}
 
 
 class TestEngineCut(JSBSimTestCase):
@@ -117,12 +117,29 @@ class TestEngineCut(JSBSimTestCase):
                         'fcs/throttle-cmd-norm[0]': 1.0,
                         'fcs/throttle-cmd-norm[1]': 1.0}, 5.0,
                        0, 1, ['thrust-lbs', 'propeller-rpm', 'power-hp',
-                              'fuel-flow-rate-pps'] + PROPELLER_OUTPUTS)
+                              'fuel-flow-rate-pps', 'set-running'] +
+                       PROPELLER_OUTPUTS)
 
     def test_turbine(self):
-        self.check_cut('737', 'reset00', {'fcs/throttle-cmd-norm[0]': 0.5,
-                                          'fcs/throttle-cmd-norm[1]': 0.5},
-                       1.0, 0, 1, ['thrust-lbs', 'fuel-flow-rate-pps'])
+        self.check_cut('737', 'reset00', TURBINE_INPUTS, 1.0, 0, 1,
+                       ['thrust-lbs', 'fuel-flow-rate-pps', 'set-running'])
+
+    def test_turbine_flames_out(self):
+        # A cut turbine spools down and stops running: clearing the cut does
+        # not give its thrust back at once.
+        fdm = self.create_fdm()
+        fdm.load_model('737')
+        fdm.load_ic('reset00', True)
+        fdm.run_ic()
+        self.start_engines(fdm, TURBINE_INPUTS, 1.0)
+        n2 = fdm['propulsion/engine[0]/n2']
+        thrust = fdm['propulsion/engine[0]/thrust-lbs']
+        fdm['propulsion/engine[0]/cut'] = 1
+        self.run_for(fdm, TURBINE_INPUTS, CUT_SECONDS)
+        self.assertLess(fdm['propulsion/engine[0]/n2'], n2)
+        fdm['propulsion/engine[0]/cut'] = 0
+        self.run_for(fdm, TURBINE_INPUTS, fdm.get_delta_t())
+        self.assertLess(fdm['propulsion/engine[0]/thrust-lbs'], thrust)
 
     def test_rocket(self):
         self.check_cut('x24b', 'reset00', {'fcs/throttle-cmd-norm': 1.0}, 0.1,
@@ -135,6 +152,21 @@ class TestEngineCut(JSBSimTestCase):
         # leaves the main rotor running.
         self.check_cut('ah1s', 'reset00', AH1S_INPUTS, 5.0, 1, 0,
                        ['thrust-lbs', 'rotor-rpm', 'engine-rpm'])
+
+    def test_stopped_rotor_advance_ratio(self):
+        # mu = V/(Omega R): a rotor stopped in forward flight has a larger
+        # advance ratio than a turning one, which the ah1s aero reads.
+        fdm = self.create_fdm()
+        fdm.load_model('ah1s')
+        fdm.load_ic('reset00', True)
+        fdm['ic/h-agl-ft'] = 2000.0
+        fdm['ic/vc-kts'] = 80.0
+        fdm.run_ic()
+        self.start_engines(fdm, AH1S_INPUTS, CUT_SECONDS)
+        mu = fdm['propulsion/engine[0]/advance-ratio']
+        fdm['propulsion/engine[0]/cut'] = 1
+        self.run_for(fdm, AH1S_INPUTS, CUT_SECONDS)
+        self.assertGreater(fdm['propulsion/engine[0]/advance-ratio'], mu)
 
     def test_rotor_restarts_from_rest(self):
         # The transmission holds the rotor's RPM, it stops with the rotor: once
