@@ -47,6 +47,7 @@ INCLUDES
   #undef ERROR
 #else
   #include <netdb.h>
+  #include <netinet/in.h>
 #endif
 
 /*%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
