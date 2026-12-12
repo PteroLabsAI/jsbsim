@@ -173,6 +173,10 @@ bool FGWinds::Run(bool Holding)
   if (FGModel::Run(Holding)) return true;
   if (Holding) return false;
 
+  // psiw (Wind heading) is the direction the wind is blowing towards; Turbulence() lays its axes along it.
+  if (vWindNED(eX) != 0.0 || vWindNED(eY) != 0.0) psiw = atan2( vWindNED(eY), vWindNED(eX) );
+  if (psiw < 0) psiw += 2*M_PI;
+
   const double target = Constrain(TURBULENCE_HEIGHT_MIN_FT, in.DistanceAGL, TURBULENCE_HEIGHT_MAX_FT);
   const double max_move = TURBULENCE_HEIGHT_RATE_FPS*in.totalDeltaT;
   // RunIC and a trim run at no time: a start flies its own height at once, unless held.
@@ -182,10 +186,6 @@ bool FGWinds::Run(bool Holding)
   if (oneMinusCosineGust.gustProfile.Running) CosineGust();
 
   vTotalWindNED = vWindNED + vGustNED + vCosineGust + vTurbulenceNED;
-
-   // psiw (Wind heading) is the direction the wind is blowing towards
-  if (vWindNED(eX) != 0.0) psiw = atan2( vWindNED(eY), vWindNED(eX) );
-  if (psiw < 0) psiw += 2*M_PI;
 
   Debug(2);
   return false;
@@ -389,12 +389,12 @@ void FGWinds::Turbulence(double h)
 
     // rotate by wind azimuth and assign the velocities
     double cospsi = cos(psiw), sinpsi = sin(psiw);
-    vTurbulenceNED(eNorth) =  cospsi*xi_u + sinpsi*xi_v;
-    vTurbulenceNED(eEast) = -sinpsi*xi_u + cospsi*xi_v;
+    vTurbulenceNED(eNorth) = cospsi*xi_u - sinpsi*xi_v;
+    vTurbulenceNED(eEast)  = sinpsi*xi_u + cospsi*xi_v;
     vTurbulenceNED(eDown) = xi_w;
 
-    vTurbPQR(eP) =  cospsi*xi_p + sinpsi*xi_q;
-    vTurbPQR(eQ) = -sinpsi*xi_p + cospsi*xi_q;
+    vTurbPQR(eP) = cospsi*xi_p - sinpsi*xi_q;
+    vTurbPQR(eQ) = sinpsi*xi_p + cospsi*xi_q;
     vTurbPQR(eR) = xi_r;
 
     // vTurbPQR is in the body fixed frame, not NED
