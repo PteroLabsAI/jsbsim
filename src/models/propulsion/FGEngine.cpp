@@ -94,6 +94,7 @@ void FGEngine::ResetToIC(void)
 void FGEngine::Stop(void)
 {
   FuelFlowRate = FuelFlow_gph = FuelFlow_pph = 0.0;
+  LoadThrusterInputs();
   Thruster->Stop();
 }
 

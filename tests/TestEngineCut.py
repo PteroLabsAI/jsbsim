@@ -160,8 +160,9 @@ class TestEngineCut(JSBSimTestCase):
 
     def test_rotor_stopped_in_flight(self):
         # mu = V/(Omega R): a rotor stopped in forward flight has a larger
-        # advance ratio than a turning one, and no downwash or torque, all of
-        # which the ah1s aero reads.
+        # advance ratio than a turning one and no torque, and its wake follows
+        # the free stream, past the wing and the tail: the ah1s aero reads all
+        # of them.
         fdm = self.create_fdm()
         fdm.load_model('ah1s')
         fdm.load_ic('reset00', True)
@@ -173,8 +174,9 @@ class TestEngineCut(JSBSimTestCase):
         fdm['propulsion/engine[0]/cut'] = 1
         self.run_for(fdm, AH1S_INPUTS, CUT_SECONDS)
         self.assertGreater(fdm['propulsion/engine[0]/advance-ratio'], mu)
-        self.check_stopped(fdm, 0, ['theta-downwash-rad', 'phi-downwash-rad',
-                                    'torque-lbsft'])
+        self.assertEqual(fdm['propulsion/engine[0]/torque-lbsft'], 0.0)
+        self.assertEqual(fdm['aero/downwash-window-wing'], 0.0)
+        self.assertEqual(fdm['aero/downwash-window-ht'], 0.0)
 
     def test_rotor_restarts_from_rest(self):
         # The transmission holds the rotor's RPM, it stops with the rotor: once

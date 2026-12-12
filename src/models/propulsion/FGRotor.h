@@ -251,11 +251,14 @@ public:
   void ResetToIC(void);
 
   /// Stops the rotor and its transmission. Its tip-speed ratio V/(Omega R)
-  /// goes to the cap the flow model holds it to as Omega goes to 0.
+  /// goes to the cap the flow model holds it to as Omega goes to 0, and with
+  /// no induced flow its wake follows the free stream.
   void Stop(void) {
     FGThruster::Stop();
     InitDynamics();
     mu = MaxMu;
+    InvTransform = Transform().Transposed();
+    calc_downwash_angles();
     if (Transmission) Transmission->ResetToIC();
   }
 
