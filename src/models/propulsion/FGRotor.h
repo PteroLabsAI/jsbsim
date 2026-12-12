@@ -250,6 +250,18 @@ public:
   /// Reset the initial conditions.
   void ResetToIC(void);
 
+  /// Stops the rotor and its transmission. Its tip-speed ratio V/(Omega R)
+  /// goes to the cap the flow model holds it to as Omega goes to 0, and with
+  /// no induced flow its wake follows the free stream.
+  void Stop(void) {
+    FGThruster::Stop();
+    InitDynamics();
+    mu = MaxMu;
+    InvTransform = Transform().Transposed();
+    calc_downwash_angles();
+    if (Transmission) Transmission->ResetToIC();
+  }
+
   /// Returns the power required by the rotor.
   double GetPowerRequired(void) { return PowerRequired; }
 
@@ -413,6 +425,7 @@ private:
   double C_T;        // rotor thrust coefficient
   double lambda;     // inflow ratio
   double mu;         // tip-speed ratio
+  static constexpr double MaxMu = 0.7; // cap on mu in calc_flow_and_thrust
   double nu;         // induced inflow ratio
   double v_induced;  // induced velocity, usually positive [ft/s]
 

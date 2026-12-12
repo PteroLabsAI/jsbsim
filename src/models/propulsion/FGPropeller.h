@@ -259,6 +259,13 @@ public:
   /// Reset the initial conditions.
   void ResetToIC(void);
 
+  /// Stops the propeller: its RPM, torque and slipstream drop to zero.
+  void Stop(void) {
+    FGThruster::Stop();
+    RPM = Vinduced = ThrustCoeff = PowerRequired = 0.0;
+    vTorque.InitMatrix();
+  }
+
   /** Sets the Revolutions Per Minute for the propeller. Normally the propeller
       instance will calculate its own rotational velocity, given the Torque
       produced by the engine and integrating over time using the standard

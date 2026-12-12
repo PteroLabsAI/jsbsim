@@ -98,6 +98,7 @@ public:
   ~FGBrushLessDCMotor();
 
   void Calculate(void);
+  void Stop(void) { HP = Current = 0.0; FGEngine::Stop(); }
   double GetPowerAvailable(void) const {return (HP * hptoftlbssec);}
   double CalcFuelNeed(void) { return 0.; }
   std::string GetEngineLabels(const std::string& delimiter);

@@ -108,6 +108,14 @@ public:
 
   virtual void ResetToIC(void);
 
+  /// Zeroes the thrust, the moments and the angular momentum of a cut engine.
+  virtual void Stop(void) {
+    Thrust = 0.0;
+    vFn.InitMatrix();
+    vMn.InitMatrix();
+    vAngularMomentum.InitMatrix();
+  }
+
   struct Inputs {
     double TotalDeltaT;
     double H_agl;

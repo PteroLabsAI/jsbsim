@@ -102,6 +102,7 @@ public:
 
   void ResetToIC(void);
   void Calculate(void);
+  void Stop(void) { phase = tpOff; Off(); HP = 0.0; FGEngine::Stop(); }
   double CalcFuelNeed(void);
 
   double GetPowerAvailable(void) const { return (HP * hptoftlbssec); }
