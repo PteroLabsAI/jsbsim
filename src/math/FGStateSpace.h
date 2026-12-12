@@ -225,7 +225,8 @@ public:
         m_fdm->Initialize(m_fdm->GetIC().get());
 
         for (unsigned int i=0; i<m_fdm->GetPropulsion()->GetNumEngines(); i++) {
-            m_fdm->GetPropulsion()->GetEngine(i)->InitRunning();
+            auto engine = m_fdm->GetPropulsion()->GetEngine(i);
+            if (!engine->GetCut()) engine->InitRunning();
         }
 
         // wait for stable state

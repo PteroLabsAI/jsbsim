@@ -80,7 +80,8 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestFrictionIntegrators
                  TestResetAccelerations
                  TestGroundTrimNaN
-                 TestFirstPassVRP)
+                 TestFirstPassVRP
+                 TestEngineCut)
 
 foreach(test ${PYTHON_TESTS})
   add_test(NAME ${test}
