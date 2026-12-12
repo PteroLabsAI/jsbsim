@@ -182,6 +182,8 @@ public:
   enum phaseType { tpOff, tpRun, tpSpinUp, tpStart, tpStall, tpSeize, tpTrim };
 
   void Calculate(void);
+  /// A cut turbine flames out: it spools down as with its fuel cut off.
+  void Stop(void) { phase = tpOff; Off(); FGEngine::Stop(); }
   double CalcFuelNeed(void);
   double GetPowerAvailable(void) const;
   /** A lag filter.

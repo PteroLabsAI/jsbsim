@@ -127,8 +127,12 @@ bool FGPropulsion::Run(bool Holding)
   vAngularMomentum.InitMatrix();
 
   for (auto& engine: Engines) {
-    engine->Calculate();
-    ConsumeFuel(engine.get());
+    if (engine->GetCut())
+      engine->Stop();
+    else {
+      engine->Calculate();
+      ConsumeFuel(engine.get());
+    }
     vForces  += engine->GetBodyForces();  // sum body frame forces
     vMoments += engine->GetMoments();     // sum body frame moments
     vAngularMomentum += engine->GetThruster()->GetAngularMomentum();
@@ -285,7 +289,8 @@ bool FGPropulsion::GetSteadyState(void)
     in.TotalDeltaT = 0.5;
 
     for (auto& engine: Engines) {
-      steady=false;
+      steady = engine->GetCut();
+      if (steady) engine->Stop();
       steady_count=0;
       j=0;
       while (!steady && j < 6000) {
@@ -348,7 +353,7 @@ void FGPropulsion::SetEngineRunning(int engineIndex)
   in.MixtureCmd[engineIndex] = in.MixturePos[engineIndex] = 1;   // Set the mixture command and position
   FDMExec->GetFCS()->SetMixturePos(engineIndex, 1);    // Also set FCS values
   FDMExec->GetFCS()->SetMixtureCmd(engineIndex, 1);
-  GetEngine(engineIndex)->InitRunning();
+  if (!GetEngine(engineIndex)->GetCut()) GetEngine(engineIndex)->InitRunning();
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

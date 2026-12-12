@@ -73,6 +73,7 @@ public:
   ~FGElectric();
 
   void Calculate(void);
+  void Stop(void) { HP = 0.0; FGEngine::Stop(); }
   double GetPowerAvailable(void) const {return (HP * hptoftlbssec);}
   double getRPM(void) {return RPM;}
   std::string GetEngineLabels(const std::string& delimiter);
