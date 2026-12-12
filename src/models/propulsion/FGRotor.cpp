@@ -446,7 +446,7 @@ void FGRotor::calc_flow_and_thrust( double theta_0, double Uw, double Ww,
   double mu2;
 
   mu = Uw/(Omega*Radius); // /SH79/ eqn(24)
-  if (mu > 0.7) mu = 0.7;
+  if (mu > MaxMu) mu = MaxMu;
   mu2 = sqr(mu);
 
   ct_t0 = (1.0/3.0*B[3] + 1.0/2.0 * TipLossB*mu2 - 4.0/(9.0*M_PI) * mu*mu2 ) * theta_0;

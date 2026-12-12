@@ -23,6 +23,7 @@
 from JSBSim_utils import JSBSimTestCase, RunTest
 
 CUT_SECONDS = 0.1  # chosen: a few steps, a stopped engine stays stopped
+SPOOL_DOWN_SECONDS = 20.0  # measured: a cut 737 engine's N2 is then near 0, below idle
 
 PROPULSION_TOTALS = ['forces/fbx-prop-lbs', 'forces/fby-prop-lbs',
                      'forces/fbz-prop-lbs', 'moments/l-prop-lbsft',
@@ -135,8 +136,12 @@ class TestEngineCut(JSBSimTestCase):
         n2 = fdm['propulsion/engine[0]/n2']
         thrust = fdm['propulsion/engine[0]/thrust-lbs']
         fdm['propulsion/engine[0]/cut'] = 1
-        self.run_for(fdm, TURBINE_INPUTS, CUT_SECONDS)
+        self.run_for(fdm, TURBINE_INPUTS, SPOOL_DOWN_SECONDS)
         self.assertLess(fdm['propulsion/engine[0]/n2'], n2)
+        # Starting the engines does not spin a cut one back up.
+        n2 = fdm['propulsion/engine[0]/n2']
+        fdm['propulsion/set-running'] = -1
+        self.assertLessEqual(fdm['propulsion/engine[0]/n2'], n2)
         fdm['propulsion/engine[0]/cut'] = 0
         self.run_for(fdm, TURBINE_INPUTS, fdm.get_delta_t())
         self.assertLess(fdm['propulsion/engine[0]/thrust-lbs'], thrust)
@@ -153,9 +158,10 @@ class TestEngineCut(JSBSimTestCase):
         self.check_cut('ah1s', 'reset00', AH1S_INPUTS, 5.0, 1, 0,
                        ['thrust-lbs', 'rotor-rpm', 'engine-rpm'])
 
-    def test_stopped_rotor_advance_ratio(self):
+    def test_rotor_stopped_in_flight(self):
         # mu = V/(Omega R): a rotor stopped in forward flight has a larger
-        # advance ratio than a turning one, which the ah1s aero reads.
+        # advance ratio than a turning one, and no downwash or torque, all of
+        # which the ah1s aero reads.
         fdm = self.create_fdm()
         fdm.load_model('ah1s')
         fdm.load_ic('reset00', True)
@@ -167,6 +173,8 @@ class TestEngineCut(JSBSimTestCase):
         fdm['propulsion/engine[0]/cut'] = 1
         self.run_for(fdm, AH1S_INPUTS, CUT_SECONDS)
         self.assertGreater(fdm['propulsion/engine[0]/advance-ratio'], mu)
+        self.check_stopped(fdm, 0, ['theta-downwash-rad', 'phi-downwash-rad',
+                                    'torque-lbsft'])
 
     def test_rotor_restarts_from_rest(self):
         # The transmission holds the rotor's RPM, it stops with the rotor: once

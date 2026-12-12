@@ -250,14 +250,13 @@ public:
   /// Reset the initial conditions.
   void ResetToIC(void);
 
-  /// Stops the rotor and its transmission. Its flow, flapping and downwash are
-  /// the model's at its slowest turn, where it makes no force.
+  /// Stops the rotor and its transmission. Its tip-speed ratio V/(Omega R)
+  /// goes to the cap the flow model holds it to as Omega goes to 0.
   void Stop(void) {
-    if (Transmission) Transmission->ResetToIC();
-    RPM = 0.0;
-    CalcRotorState();
     FGThruster::Stop();
-    RPM = Omega = EngineRPM = 0.0;
+    InitDynamics();
+    mu = MaxMu;
+    if (Transmission) Transmission->ResetToIC();
   }
 
   /// Returns the power required by the rotor.
@@ -423,6 +422,7 @@ private:
   double C_T;        // rotor thrust coefficient
   double lambda;     // inflow ratio
   double mu;         // tip-speed ratio
+  static constexpr double MaxMu = 0.7; // cap on mu in calc_flow_and_thrust
   double nu;         // induced inflow ratio
   double v_induced;  // induced velocity, usually positive [ft/s]
 

@@ -96,8 +96,8 @@ CLASS DOCUMENTATION
 <h3>Properties:</h3>
 <pre>
     <b>propulsion/engine[N]/cut</b> - While 1, the engine makes no power and
-        burns no propellant, and its thruster stops. A turbine or a piston stops
-        running, as with its fuel cut off. A reset sets it to 0.
+        burns no propellant, and its thruster stops. A turbine spools down as
+        with its fuel cut off; a piston stops running. A reset sets it to 0.
 </pre>
     @author Jon S. Berndt
 */

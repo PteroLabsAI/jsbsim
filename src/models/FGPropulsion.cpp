@@ -353,7 +353,7 @@ void FGPropulsion::SetEngineRunning(int engineIndex)
   in.MixtureCmd[engineIndex] = in.MixturePos[engineIndex] = 1;   // Set the mixture command and position
   FDMExec->GetFCS()->SetMixturePos(engineIndex, 1);    // Also set FCS values
   FDMExec->GetFCS()->SetMixtureCmd(engineIndex, 1);
-  GetEngine(engineIndex)->InitRunning();
+  if (!GetEngine(engineIndex)->GetCut()) GetEngine(engineIndex)->InitRunning();
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
