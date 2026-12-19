@@ -69,7 +69,12 @@ Input format :
     <velocityconstant units="RPM/V"> {number} </velocityconstant>
     <coilresistance units="OHMS">    {number} </coilresistance>
     <noloadcurrent units="AMPERES">  {number} </noloadcurrent>
+    <maxcurrent units="AMPERES">     {number} </maxcurrent>
   </brushless_dc_motor>
+
+maxcurrent, above noloadcurrent, is the most current its ESC passes either
+way: the motor current is held within it, as a held rotor or a spin-up from
+rest would draw supply / coil resistance otherwise.
 
 Properties (n is the engine number):
   propulsion/engine[n]/supply-volts     supply voltage [Volts], read/write;
@@ -112,6 +117,7 @@ private:
   double Kv;                // Speed constant of brusless DC motors [RPM/V]
   double HP;                // Engine output, in horsepower
   double Current;           // Current [A]
+  double MaxCurrent;        // ESC current limit [A]
   void Debug(int from);
 };
 }
