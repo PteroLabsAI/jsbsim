@@ -241,6 +241,7 @@ void FGRotor::InitDynamics(void)
   RPM = Omega = 0.0;
   beta_orient = 0.0;
   a0 = a_1 = b_1 = a_dw = 0.0;
+  ch_rates = cy_rates = 0.0;
   a1s = b1s = 0.0;
   H_drag = J_side = Torque = C_T = 0.0;
   lambda = -0.001; mu = 0.0; nu = 0.001; v_induced = 0.0;
@@ -545,6 +546,7 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
     a_1 = 0.0;
     b_1 = 0.0;
     a_dw = 0.0;
+    ch_rates = cy_rates = 0.0;
     return;
   }
 
@@ -568,12 +570,19 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
                                - 16.0 * pqr_fus_w(eP)/(lock_gamma*Omega)
                              );
 
-  // used in  force calc
-  a_dw = 1.0/(1.0 - mu2_2) * (
-                                 (2.0*lambda + (8.0/3.0)*t075)*mu
-                               - 24.0 * pqr_fus_w(eQ)/(lock_gamma*Omega)
-                                 * ( 1.0 - ( 0.29 * t075 / (C_T/Solidity) ) )
-                             );
+  // used in  force calc, without its rate term: the rates come from /CH79/ below
+  a_dw = 1.0/(1.0 - mu2_2) * (2.0*lambda + (8.0/3.0)*t075)*mu;
+
+  // /SH79/ leaves the body rates out of H and J. /CH79/ eqns (7) and (8) keep them; at mu = 0, with the flapping
+  // above, a rate about one axis gives the force a rate about the other gives, turned by 90 deg, as a hovering rotor
+  // must whatever way its hub drifts. H takes their whole rate response, J the two terms /SH79/ eqn (38) drops.
+  double p_w = pqr_fus_w(eP)/Omega;
+  double q_w = pqr_fus_w(eQ)/Omega;
+  double rate_damping = -16.0/lock_gamma * (t075/3.0 + 0.75*lambda);
+  double rate_cross = Sense * (t075/6.0 + 0.25*lambda + (8.0/3.0)*a0/lock_gamma);
+  ch_rates = rate_damping*q_w + rate_cross*p_w;
+  // the a0 term cancels the gyroscopic part of a_1 in /SH79/ eqn (38), so it goes with it when sense 0 drops that part
+  cy_rates = - sqr(Sense) * (1.0/6.0)*a0*p_w + Sense * (0.5*lambda + t075/6.0)*q_w;
 
   return;
 }
@@ -587,7 +596,9 @@ void FGRotor::calc_drag_and_side_forces(double theta_0)
   double cy_over_sigma;
   double t075 = theta_0 + 0.75 * BladeTwist;
 
-  H_drag = Thrust * a_dw;
+  double force_scale = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius) * LiftCurveSlope/2.0;
+
+  H_drag = Thrust * a_dw + force_scale * ch_rates;
 
   // Mirrored for a CW rotor as b_1 is: the terms without b_1 change sign.
   cy_over_sigma = Sense * (
@@ -595,10 +606,10 @@ void FGRotor::calc_drag_and_side_forces(double theta_0)
                       - 0.75*mu*a0*t075
                   )
                   + 0.75*b_1*lambda + 0.25*a_1*b_1*mu
-                  + ((1.0/3.0) + 0.5*sqr(mu))*b_1*t075;
-  cy_over_sigma *= LiftCurveSlope/2.0;
+                  + ((1.0/3.0) + 0.5*sqr(mu))*b_1*t075
+                  + cy_rates;
 
-  J_side = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius) * cy_over_sigma;
+  J_side = force_scale * cy_over_sigma;
 
   return;
 }

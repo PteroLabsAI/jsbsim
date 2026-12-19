@@ -146,6 +146,21 @@ class TestRotorSense(JSBSimTestCase):
         self.assertAlmostEqual(fdm['moments/l-prop-lbsft'], 0.0,
                                delta=RTOL*abs(fdm['moments/m-prop-lbsft']))
 
+    def test_hover_pitch_rate_acts_as_roll_rate_turned(self):
+        # A hovering rotor is the same in every direction: its response to a
+        # pitch rate is its response to a roll rate turned 90 deg about the
+        # shaft, although a hub at rest picks no wind axis to turn them by.
+        for model in ('ccw', 'cw'):
+            roll = self.run_held(model, RATE_RAD_S, 0.0, 0.0)
+            pitch = self.run_held(model, 0.0, RATE_RAD_S, 0.0)
+            turned = {'forces/fbx-prop-lbs': ('forces/fby-prop-lbs', -1),
+                      'forces/fby-prop-lbs': ('forces/fbx-prop-lbs', 1),
+                      'moments/l-prop-lbsft': ('moments/m-prop-lbsft', -1),
+                      'moments/m-prop-lbsft': ('moments/l-prop-lbsft', 1)}
+            for prop, (from_roll, sign) in turned.items():
+                self.assertNotEqual(roll[from_roll], 0.0, from_roll)
+                self.assertRelEqual(pitch[prop], sign*roll[from_roll])
+
     def test_coaxial_forward_flight_gives_no_roll(self):
         # Coning tilts each disc toward its advancing side, and each rotor's
         # side force points its own way: the pair cancels both.
