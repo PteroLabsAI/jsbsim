@@ -3,7 +3,8 @@
 # Check that the friction of a brushless DC motor resists its rotation: a motor
 # whose throttle is cut stops its propeller, and while it brakes its friction
 # adds to the braking torque. Check also that the supply voltage can be changed
-# while the simulation runs.
+# while the simulation runs, that its ESC holds the current to its limit, and
+# that a motor file with no limit above its no-load current is refused.
 #
 # Copyright (c) 2026 Alexander Kalmykov
 #
@@ -21,6 +22,7 @@
 # this program; if not, see <http://www.gnu.org/licenses/>
 #
 
+import shutil
 import xml.etree.ElementTree as et
 
 from JSBSim_utils import JSBSimTestCase, RunTest
@@ -40,6 +42,7 @@ class TestBrushlessDCMotor(JSBSimTestCase):
         self.kv = float(motor.find('velocityconstant').text)
         self.resistance = float(motor.find('coilresistance').text)
         self.i0 = float(motor.find('noloadcurrent').text)
+        self.max_current = float(motor.find('maxcurrent').text)
 
         self.fdm = self.create_fdm()
         self.fdm.load_model('F450')
@@ -51,15 +54,20 @@ class TestBrushlessDCMotor(JSBSimTestCase):
         for _ in range(steps):
             self.fdm.run()
 
-    def torque_per_friction_free_current(self, n):
-        # Motor torque, up to a constant factor, over the current that remains
-        # once the friction is overcome by a turning shaft: (5) in Drela's
-        # "First-Order DC Electric Motor Model".
-        engine = f'propulsion/engine[{n}]/'
-        current = self.fdm[engine + 'current-amperes']
-        volts = self.max_volts * self.fdm[f'fcs/throttle-pos-norm[{n}]']
-        rpm = (volts - current * self.resistance) * self.kv
-        return self.fdm[engine + 'power-hp'] / rpm / (current - self.i0)
+    def step_torques_per_friction_free_current(self):
+        # Runs a frame. Motor torque, up to a constant factor, over the current
+        # that remains once the friction is overcome by a turning shaft: (5) in
+        # Drela's "First-Order DC Electric Motor Model". The motor runs on the
+        # propeller's speed of the frame before.
+        rpm = [self.fdm[f'propulsion/engine[{n}]/propeller-rpm'] for n in ENGINES]
+        self.fdm.run()
+        torques = []
+        for n in ENGINES:
+            engine = f'propulsion/engine[{n}]/'
+            current = self.fdm[engine + 'current-amperes']
+            torques.append(self.fdm[engine + 'power-hp'] / rpm[n] /
+                           (current - self.i0))
+        return torques
 
     def test_cut_throttle_stops_propellers(self):
         self.run_steps(SPIN_UP_THROTTLE, SPIN_UP_STEPS)
@@ -79,18 +87,17 @@ class TestBrushlessDCMotor(JSBSimTestCase):
 
     def test_friction_resists_rotation(self):
         self.run_steps(SPIN_UP_THROTTLE, SPIN_UP_STEPS)
-        driving = [self.torque_per_friction_free_current(n) for n in ENGINES]
+        driving = self.step_torques_per_friction_free_current()
 
         self.fdm['fcs/throttle-cmd-norm'] = 0.0
         # Effectors.xml runs before FlightControl.xml: the cut needs 2 frames.
         self.fdm.run()
-        self.fdm.run()
+        braking = self.step_torques_per_friction_free_current()
 
         for n in ENGINES:
             current = self.fdm[f'propulsion/engine[{n}]/current-amperes']
             self.assertLess(current, -self.i0)
-            braking = self.torque_per_friction_free_current(n)
-            self.assertAlmostEqual(braking / driving[n], 1.0, places=9)
+            self.assertAlmostEqual(braking[n] / driving[n], 1.0, places=9)
 
     def steady_state(self, throttle, supply_volts):
         for n in ENGINES:
@@ -126,6 +133,40 @@ class TestBrushlessDCMotor(JSBSimTestCase):
                 self.assertLess(b, a)
                 self.assertAlmostEqual(b / c, 1.0, places=7)
                 self.assertAlmostEqual(d / a, 1.0, places=7)
+
+    def test_esc_limits_current(self):
+        # At rest at full throttle the motor would draw supply / resistance,
+        # 125 A from the E305's 14.63 V through its 0.117 ohm.
+        self.assertGreater(self.max_volts / self.resistance, self.max_current)
+        self.fdm['fcs/throttle-cmd-norm'] = 1.0
+        # Effectors.xml runs before FlightControl.xml: the throttle needs 2 frames.
+        self.fdm.run()
+        self.fdm.run()
+        for n in ENGINES:
+            self.assertEqual(self.fdm[f'propulsion/engine[{n}]/current-amperes'],
+                             self.max_current)
+        for _ in range(SPIN_UP_STEPS):
+            self.fdm.run()
+            for n in ENGINES:
+                self.assertLessEqual(
+                    abs(self.fdm[f'propulsion/engine[{n}]/current-amperes']),
+                    self.max_current)
+
+    def test_maxcurrent_mandatory_above_noload(self):
+        for limit in (None, '0', str(self.i0)):
+            tree = et.parse(self.sandbox.path_to_jsbsim_file('engine',
+                                                            'DJI_E305.xml'))
+            motor = tree.getroot()
+            if limit is None:
+                motor.remove(motor.find('maxcurrent'))
+            else:
+                motor.find('maxcurrent').text = limit
+            tree.write('DJI_E305.xml')
+            shutil.copy(self.sandbox.path_to_jsbsim_file('engine',
+                                                         'DJI_9450.xml'), '.')
+            fdm = self.create_fdm()
+            fdm.set_engine_path('.')
+            self.assertFalse(fdm.load_model('F450'))
 
 
 RunTest(TestBrushlessDCMotor)
