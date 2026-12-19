@@ -173,7 +173,8 @@ CLASS DOCUMENTATION
     counter clockwise rotation of the main rotor, as viewed from above. This is as a far
     as I know more popular than clockwise rotation, which is defined by setting sense to
     -1. Concerning coaxial designs - by setting 'sense' to zero, a Kamov-style rotor is
-    modeled (i.e. the rotor produces no torque).
+    modeled (i.e. the rotor produces no torque, and no flapping or side force that
+    changes sign with the sense of rotation, as the two rotors of a pair cancel them).
 
   <h4>- Engine issues -</h4>
 
