@@ -97,31 +97,19 @@ FGBrushLessDCMotor::FGBrushLessDCMotor(FGFDMExec* exec, Element* el, int engine_
     err << "<noloadcurrent> is a mandatory parameter\n";
     throw err;
   }
-  if (el->FindElement("maxcurrent"))
-    MaxCurrent = el->FindElementValueAsNumberConvertTo("maxcurrent", "AMPERES");
-  else {
-    XMLLogException err(el);
-    err << "<maxcurrent> is a mandatory parameter\n";
-    throw err;
-  }
-  // At or under the no-load current the friction takes all of it: the motor would load and never turn.
-  if (MaxCurrent <= ZeroTorqueCurrent) {
-    XMLLogException err(el);
-    err << "<maxcurrent> " << MaxCurrent << " A must exceed <noloadcurrent> " << ZeroTorqueCurrent << " A\n";
-    throw err;
-  }
 
   // Load ties properties to this motor: its own elements are read first, so a refused file throws before anything is tied.
   Load(exec, el);
 
-  PowerWatts = min(MaxVolts / CoilResistance + ZeroTorqueCurrent, MaxCurrent) * MaxVolts;
+  double MaxCurrent = MaxVolts / CoilResistance + ZeroTorqueCurrent;
+
+  PowerWatts = MaxCurrent * MaxVolts;
 
   string base_property_name = CreateIndexedPropertyName("propulsion/engine", EngineNumber);
   auto pm = exec->GetPropertyManager();
   pm->Tie(base_property_name + "/power-hp", &HP);
   pm->Tie(base_property_name + "/current-amperes", &Current);
   pm->Tie(base_property_name + "/supply-volts", &MaxVolts);
-  pm->Tie(base_property_name + "/stall-torque-lbsft", &StallTorque);
 
   Debug(0); // Call Debug() routine from constructor if needed
 }
@@ -147,9 +135,7 @@ void FGBrushLessDCMotor::Calculate(void)
   double RPM = Thruster->GetRPM();
   double V = MaxVolts * in.ThrottlePos[EngineNumber];
 
-  // Equation (4) from Drela's document, the current held to the ESC's limit
-  Current = Constrain(-MaxCurrent, (V - RPM / Kv) / CoilResistance, MaxCurrent);
-  StallTorque = max(0.0, min(fabs(V) / CoilResistance, MaxCurrent) - ZeroTorqueCurrent) / Kv * WattperRPMtoftpound;
+  Current = (V - RPM / Kv) / CoilResistance; // Equation (4) from Drela's document
 
   // Compute torque from current with Kq=1/Kv, equation (5) from Drela's
   // document. The "zero torque current" is the current necessary for the motor
@@ -232,7 +218,6 @@ void FGBrushLessDCMotor::Debug(int from)
       log << "      Speed Factor:       " << Kv << "\n";
       log << "      Coil Resistance:    " << CoilResistance << "\n";
       log << "      NoLoad Current:     " << ZeroTorqueCurrent << "\n";
-      log << "      Max Current:        " << MaxCurrent << "\n";
     }
   }
   if (debug_lvl & 2 ) { // Instantiation/Destruction notification

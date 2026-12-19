@@ -69,12 +69,7 @@ Input format :
     <velocityconstant units="RPM/V"> {number} </velocityconstant>
     <coilresistance units="OHMS">    {number} </coilresistance>
     <noloadcurrent units="AMPERES">  {number} </noloadcurrent>
-    <maxcurrent units="AMPERES">     {number} </maxcurrent>
   </brushless_dc_motor>
-
-maxcurrent, above noloadcurrent, is the most current its ESC passes either
-way: the motor current is held within it, as a held rotor or a spin-up from
-rest would draw supply / coil resistance otherwise.
 
 Properties (n is the engine number):
   propulsion/engine[n]/supply-volts     supply voltage [Volts], read/write;
@@ -82,9 +77,6 @@ Properties (n is the engine number):
                                         can change it while the sim runs
   propulsion/engine[n]/current-amperes  motor current [Amperes]
   propulsion/engine[n]/power-hp         shaft power [HP]
-  propulsion/engine[n]/stall-torque-lbsft torque the motor turns with if its
-                                        shaft is held at rest at its present
-                                        voltage [lbf*ft]
 
   */
 
@@ -106,7 +98,7 @@ public:
   ~FGBrushLessDCMotor();
 
   void Calculate(void);
-  void Stop(void) { HP = Current = StallTorque = 0.0; FGEngine::Stop(); }
+  void Stop(void) { HP = Current = 0.0; FGEngine::Stop(); }
   double GetPowerAvailable(void) const {return (HP * hptoftlbssec);}
   double CalcFuelNeed(void) { return 0.; }
   std::string GetEngineLabels(const std::string& delimiter);
@@ -120,8 +112,6 @@ private:
   double Kv;                // Speed constant of brusless DC motors [RPM/V]
   double HP;                // Engine output, in horsepower
   double Current;           // Current [A]
-  double MaxCurrent;        // ESC current limit [A]
-  double StallTorque = 0.0; // Torque held at rest [lbf*ft], property stall-torque-lbsft
   void Debug(int from);
 };
 }
