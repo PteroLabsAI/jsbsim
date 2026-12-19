@@ -5,6 +5,4 @@
   <coilresistance>0.117</coilresistance>
   <noloadcurrent>0.45</noloadcurrent>
   <maxvolts> 14.63 </maxvolts>
-  <!-- Its ESC's peak current for 3 s, https://www-v1.dji.com/e305/spec.html -->
-  <maxcurrent> 30 </maxcurrent>
 </brushless_dc_motor>
