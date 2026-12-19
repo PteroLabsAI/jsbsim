@@ -553,15 +553,18 @@ void FGRotor::calc_flapping_angles(double theta_0, const FGColumnVector3 &pqr_fu
   double mu2_2 = sqr(mu)/2.0;
   double t075 = theta_0 + 0.75 * BladeTwist;  // common approximation for rectangular blades
 
+  // /SH79/ is written for a CCW rotor; a CW one flaps as its mirror image in
+  // the x-z plane: the gyroscopic terms and the coning term of b_1 change sign,
+  // the aerodynamic damping 16/gamma does not.
   a_1 = 1.0/(1.0 - mu2_2) * (
                                  (2.0*lambda + (8.0/3.0)*t075)*mu
-                               + pqr_fus_w(eP)/Omega
+                               + Sense * pqr_fus_w(eP)/Omega
                                - 16.0 * pqr_fus_w(eQ)/(lock_gamma*Omega)
                              );
 
   b_1 = 1.0/(1.0 + mu2_2) * (
-                                 (4.0/3.0)*mu*a0
-                               - pqr_fus_w(eQ)/Omega
+                                 Sense * (4.0/3.0)*mu*a0
+                               - Sense * pqr_fus_w(eQ)/Omega
                                - 16.0 * pqr_fus_w(eP)/(lock_gamma*Omega)
                              );
 
@@ -586,11 +589,13 @@ void FGRotor::calc_drag_and_side_forces(double theta_0)
 
   H_drag = Thrust * a_dw;
 
-  cy_over_sigma = (
-                      0.75*b_1*lambda - 1.5*a0*mu*lambda + 0.25*a_1*b_1*mu
-                    - a0*a_1*sqr(mu) + (1.0/6.0)*a0*a_1
-                    - (0.75*mu*a0 - (1.0/3.0)*b_1 - 0.5*sqr(mu)*b_1)*t075
-                  );
+  // Mirrored for a CW rotor as b_1 is: the terms without b_1 change sign.
+  cy_over_sigma = Sense * (
+                      - 1.5*a0*mu*lambda - a0*a_1*sqr(mu) + (1.0/6.0)*a0*a_1
+                      - 0.75*mu*a0*t075
+                  )
+                  + 0.75*b_1*lambda + 0.25*a_1*b_1*mu
+                  + ((1.0/3.0) + 0.5*sqr(mu))*b_1*t075;
   cy_over_sigma *= LiftCurveSlope/2.0;
 
   J_side = BladeNum * BladeChord * Radius * rho * sqr(Omega*Radius) * cy_over_sigma;
