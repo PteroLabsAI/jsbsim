@@ -222,6 +222,8 @@ CLASS DOCUMENTATION
               Model of a UH-1H Helicopter for Flight Dynamics Simulations", NASA TM-73,254, 1977.</dd>
     <dt>/GE49/</dt><dd>Gessow, Alfred, Amer, Kenneth B. "An Introduction to the Physical
               Aspects of Helicopter Stability", NACA TN-1982, 1949.</dd>
+    <dt>/CH79/</dt><dd>Chen, Robert T. N., "A Simplified Rotor System Mathematical Model for
+              Piloted Flight Dynamics Simulation", NASA TM-78575, 1979.</dd>
     </dl>
 
     @author Thomas Kreitler
@@ -445,6 +447,9 @@ private:
   double MaxBrakePower;
   double GearLoss;
   double GearMoment;
+
+  // /CH79/ rate terms of H and J, over Nb c R rho (Omega R)^2 a/2; last so the members above keep their offsets
+  double ch_rates, cy_rates;
 
 };
 
