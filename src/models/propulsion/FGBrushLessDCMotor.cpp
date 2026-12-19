@@ -65,8 +65,6 @@ CLASS IMPLEMENTATION
 FGBrushLessDCMotor::FGBrushLessDCMotor(FGFDMExec* exec, Element* el, int engine_number, struct FGEngine::Inputs& input)
   : FGEngine(engine_number, input)
 {
-  Load(exec, el);
-
   Type = etElectric;
 
   if (el->FindElement("maxvolts"))
@@ -99,6 +97,9 @@ FGBrushLessDCMotor::FGBrushLessDCMotor(FGFDMExec* exec, Element* el, int engine_
     err << "<noloadcurrent> is a mandatory parameter\n";
     throw err;
   }
+
+  // Load ties properties to this motor: its own elements are read first, so a refused file throws before anything is tied.
+  Load(exec, el);
 
   double MaxCurrent = MaxVolts / CoilResistance + ZeroTorqueCurrent;
 

@@ -21,6 +21,7 @@
 # this program; if not, see <http://www.gnu.org/licenses/>
 #
 
+import shutil
 import xml.etree.ElementTree as et
 
 from JSBSim_utils import JSBSimTestCase, RunTest
@@ -127,5 +128,18 @@ class TestBrushlessDCMotor(JSBSimTestCase):
                 self.assertAlmostEqual(b / c, 1.0, places=7)
                 self.assertAlmostEqual(d / a, 1.0, places=7)
 
+
+    def test_refused_motor_file_is_freed_cleanly(self):
+        # A motor missing a mandatory element throws; the FDM holding it must then be destroyed without reading the freed motor.
+        tree = et.parse(self.sandbox.path_to_jsbsim_file('engine', 'DJI_E305.xml'))
+        motor = tree.getroot()
+        motor.remove(motor.find('maxvolts'))
+        tree.write('DJI_E305.xml')
+        shutil.copy(self.sandbox.path_to_jsbsim_file('engine', 'DJI_9450.xml'), '.')
+        fdm = self.create_fdm()
+        fdm.set_engine_path('.')
+        self.assertFalse(fdm.load_model('F450'))
+        del fdm
+        self.delete_fdm()
 
 RunTest(TestBrushlessDCMotor)
