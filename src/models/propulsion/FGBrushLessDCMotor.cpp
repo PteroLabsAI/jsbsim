@@ -121,7 +121,6 @@ FGBrushLessDCMotor::FGBrushLessDCMotor(FGFDMExec* exec, Element* el, int engine_
   pm->Tie(base_property_name + "/power-hp", &HP);
   pm->Tie(base_property_name + "/current-amperes", &Current);
   pm->Tie(base_property_name + "/supply-volts", &MaxVolts);
-  pm->Tie(base_property_name + "/stall-torque-lbsft", &StallTorque);
 
   Debug(0); // Call Debug() routine from constructor if needed
 }
@@ -149,7 +148,6 @@ void FGBrushLessDCMotor::Calculate(void)
 
   // Equation (4) from Drela's document, the current held to the ESC's limit
   Current = Constrain(-MaxCurrent, (V - RPM / Kv) / CoilResistance, MaxCurrent);
-  StallTorque = max(0.0, min(fabs(V) / CoilResistance, MaxCurrent) - ZeroTorqueCurrent) / Kv * WattperRPMtoftpound;
 
   // Compute torque from current with Kq=1/Kv, equation (5) from Drela's
   // document. The "zero torque current" is the current necessary for the motor

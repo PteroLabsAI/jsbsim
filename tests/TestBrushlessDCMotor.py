@@ -22,7 +22,6 @@
 # this program; if not, see <http://www.gnu.org/licenses/>
 #
 
-import math
 import shutil
 import xml.etree.ElementTree as et
 
@@ -32,11 +31,6 @@ ENGINES = range(4)
 SPIN_UP_THROTTLE = 0.3  # Below the F450 hover throttle: it stays on the ground.
 SPIN_UP_STEPS = 480  # 4 seconds at default 120Hz
 STOP_STEPS = 120  # 1 second at 120Hz
-NM_PER_LBF_FT = 1.3558  # FGBrushLessDCMotor.h's NMtoftpound: 1 lbf*ft is 1.3558 N*m
-# A held DJI_E305 draws 14.63 V x 0.05 / 0.117 ohm = 6.3 A at this throttle, under its ESC's 30 A; at SPIN_UP_THROTTLE, 37.5 A,
-# over it.
-UNDER_LIMIT_THROTTLE = 0.05
-THROTTLE_STEPS = 2  # Chosen: a frame for a new throttle to reach the motor and one more.
 
 
 class TestBrushlessDCMotor(JSBSimTestCase):
@@ -157,20 +151,6 @@ class TestBrushlessDCMotor(JSBSimTestCase):
                 self.assertLessEqual(
                     abs(self.fdm[f'propulsion/engine[{n}]/current-amperes']),
                     self.max_current)
-
-    def test_stall_torque(self):
-        # Drela's (5) at the current a held shaft draws: supply x throttle /
-        # resistance, or the ESC's limit below it; lbf*ft from W/rpm.
-        to_lbsft = 60.0 / (2.0 * math.pi * NM_PER_LBF_FT)
-        self.run_steps(SPIN_UP_THROTTLE, SPIN_UP_STEPS)
-        for throttle in (UNDER_LIMIT_THROTTLE, SPIN_UP_THROTTLE):
-            self.run_steps(throttle, THROTTLE_STEPS)
-            for n in ENGINES:
-                volts = self.max_volts * self.fdm[f'fcs/throttle-pos-norm[{n}]']
-                held = min(volts / self.resistance, self.max_current)
-                self.assertAlmostEqual(
-                    self.fdm[f'propulsion/engine[{n}]/stall-torque-lbsft'],
-                    (held - self.i0) / self.kv * to_lbsft, places=9)
 
     def test_maxcurrent_mandatory_above_noload(self):
         for limit in (None, '0', str(self.i0)):
