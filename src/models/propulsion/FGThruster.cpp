@@ -63,7 +63,7 @@ FGThruster::FGThruster(FGFDMExec *FDMExec, Element *el, int num ): FGForce(FDMEx
 
   GearRatio = 1.0;
   EngineNum = num;
-  auto PropertyManager = FDMExec->GetPropertyManager();
+  PropertyManager = FDMExec->GetPropertyManager();
 
 // Determine the initial location and orientation of this thruster and load the
 // thruster with this information.
@@ -135,6 +135,8 @@ FGThruster::FGThruster(FGFDMExec *FDMExec, Element *el, int num ): FGForce(FDMEx
 
 FGThruster::~FGThruster()
 {
+  // A thruster refused while it loads is freed long before the properties are.
+  PropertyManager->Unbind((FGForce*)this);
   Debug(1);
 }
 

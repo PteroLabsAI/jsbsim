@@ -70,6 +70,7 @@ CLASS DOCUMENTATION
   <maxrpm> {number} </maxrpm>
   <constspeed> {number} </constspeed>
   <reversepitch> {number} </reversepitch>
+  <bidirectional> {0 | 1} </bidirectional>
   <ct_factor> {number} </ct_factor>
   <cp_factor> {number} </cp_factor>
 
@@ -137,6 +138,7 @@ CLASS DOCUMENTATION
     \<maxrpm>        - Maximum rpm target for constant speed propeller.
     \<constspeed>    - 1 = constant speed mode, 0 = manual pitch mode.
     \<reversepitch>  - Blade pitch angle for reverse.
+    \<bidirectional> - 1 = turns backwards too, 0 (default) = never does.
     \<sense>         - Direction of rotation (1=clockwise as viewed from cockpit,
                         -1=anti-clockwise as viewed from cockpit). Sense is
                        specified in the parent tag of the propeller.
@@ -205,6 +207,14 @@ and measured multirotor data can replace it. The table scales the thrust, and
 the induced velocity that momentum theory derives from it, but not C_POWER:
 the drop of the induced power in ground effect is not modelled. Without this
 table, the propeller has no ground effect.
+
+A propeller with symmetric blades gives the same thrust for the same power
+whichever way it turns, as the "3D" propellers of model aircraft do. With
+\<bidirectional> set to 1 a brushless DC motor turns it backwards when its
+throttle is negative: its RPM and its thrust are then negative, and its tables
+are read at the mirrored advance ratio \f$J = V/(n D)\f$, \f$n < 0\f$, and at the
+magnitude of its RPM. Such a propeller has a fixed pitch, and any other engine
+is refused with it.
 
 The parameters <sense> and <p_factor> must be specified at the parent level i.e.
 in the <thruster> element. This allows to specify different sense and P factor
@@ -319,6 +329,13 @@ public:
   /// Retrieves the RPMs of the propeller
   double GetRPM(void) const       { return RPM;           }
 
+  /// Returns true if the propeller turns backwards when its motor drives it so.
+  bool IsBidirectional(void) const { return Bidirectional; }
+
+  /** Retrieves the shaft speed in rad/s that turns the power given to
+      Calculate() into a torque. It is never zero: 0.01 rad/s at rest. */
+  double GetShaftOmega(void) const;
+
   /// Calculates the RPMs of the engine based on gear ratio
   double GetEngineRPM(void) const { return RPM * GearRatio;  }
 
@@ -387,7 +404,7 @@ public:
   void   SetFeather (bool f) { Feathered = f; }
   /// Returns true if the propeller is in feathered position.
   bool   GetFeather (void) const { return Feathered; }
-  /// Retrieves the thrust coefficient
+  /// Retrieves the thrust coefficient, positive along the way the propeller turns
   double GetThrustCoefficient(void) const {return ThrustCoeff;}
   /// Retrieves the Mach number at the propeller tips.
   double GetHelicalTipMach(void) const {return HelicalTipMach;}
@@ -441,6 +458,7 @@ private:
   FGTable *cInPlaneForce;
   FGTable *cGroundFactor;
   double GroundFactor;
+  bool   Bidirectional; // true, if it can turn backwards
 };
 }
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
