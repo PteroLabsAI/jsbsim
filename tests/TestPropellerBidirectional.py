@@ -211,6 +211,35 @@ class TestPropellerBidirectional(JSBSimTestCase):
                     self.run_steps(fdm, 1.01 * way * holds)
                     self.assertGreater(way * fdm[PROP + 'propeller-rpm'], 0.0)
 
+    def test_long_steps_stay_bounded(self):
+        # set-running steps the engine at 0.5 s until its thrust is steady.
+        for way in (1.0, -1.0):
+            with self.subTest(way=way):
+                fdm = self.load()
+                fdm.run_ic()
+                fdm['fcs/throttle-cmd-norm'] = way * THROTTLE
+                fdm.run()
+                fdm['propulsion/set-running'] = -1
+                for _ in range(SETTLE_STEPS):
+                    fdm.run()
+                    self.assertTrue(math.isfinite(fdm[PROP + 'thrust-lbs']))
+                rpm = way * fdm[PROP + 'propeller-rpm']
+                self.assertGreater(rpm, 1000.0)
+                self.assertLess(rpm, THROTTLE * MAX_VOLTS * 1160)
+
+    def test_tables_before_the_element_are_read(self):
+        self.load()
+        with open('prop.xml') as f:
+            model = f.read().replace(BOTH_WAYS, '')
+        with open('prop.xml', 'w') as f:
+            f.write(model.replace('</propeller>', BOTH_WAYS + '</propeller>'))
+        fdm = self.create_fdm()
+        fdm.set_aircraft_path('.')
+        self.assertTrue(fdm.load_model('prop', False))
+        fdm.run_ic()
+        self.run_steps(fdm, -THROTTLE)
+        self.assertLess(fdm[PROP + 'propeller-rpm'], -1000.0)
+
     def test_refused(self):
         variable_pitch = '<minpitch>5</minpitch><maxpitch>30</maxpitch>'
         for engine, extra in ((ELECTRIC, BOTH_WAYS),

@@ -167,10 +167,10 @@ void FGBrushLessDCMotor::Calculate(void)
   LoadThrusterInputs();
   Thruster->Calculate(EnginePower);
 
-  // A shaft that comes to rest stays there if the friction is stronger than the
-  // stall torque.
+  // A shaft passes through rest only if the voltage turns it on that way against
+  // the friction.
   if (Bidirectional && Thruster->GetRPM() * RPM < 0.0
-      && abs(V / CoilResistance) <= ZeroTorqueCurrent)
+      && sign(Thruster->GetRPM()) * V / CoilResistance <= ZeroTorqueCurrent)
     Thruster->SetRPM(0.0);
 
   RunPostFunctions();

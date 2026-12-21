@@ -114,7 +114,8 @@ FGPropeller::FGPropeller(FGFDMExec* exec, Element* prop_element, int num)
       throw err;
     }
   }
-  while((table_element = prop_element->FindNextElement("table")) != 0) {
+  for (table_element = prop_element->FindElement("table"); table_element;
+       table_element = prop_element->FindNextElement("table")) {
     name = table_element->GetAttributeValue("name");
     try {
       if (name == "C_THRUST") {

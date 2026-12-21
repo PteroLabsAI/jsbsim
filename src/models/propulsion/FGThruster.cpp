@@ -135,6 +135,8 @@ FGThruster::FGThruster(FGFDMExec *FDMExec, Element *el, int num ): FGForce(FDMEx
 
 FGThruster::~FGThruster()
 {
+  // A thruster refused while it loads is freed long before the properties are.
+  fdmex->GetPropertyManager()->Unbind((FGForce*)this);
   Debug(1);
 }
 
