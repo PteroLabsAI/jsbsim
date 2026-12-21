@@ -66,6 +66,7 @@ set(PYTHON_TESTS ResetOutputFiles
                  TestPQRdot
                  TestThrusterReset
                  TestPropellerInertia
+                 TestPropellerBidirectional
                  TestPropellerDiameter
                  TestMassChangeOnGround
                  TestBrushlessDCMotor

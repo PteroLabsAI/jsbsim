@@ -155,6 +155,12 @@ void FGBrushLessDCMotor::Calculate(void)
 
   // EnginePower must be non zero when accelerating from RPM == 0.0
   double EnginePower = ((2 * M_PI) * max(RPM, 0.0001) * Torque) / 60;  //units [#*ft/s]
+  if (Thruster->GetType() == FGThruster::ttPropeller) {
+    auto Propeller = static_cast<FGPropeller*>(Thruster);
+    // At the speed the propeller divides by, so that it gets the whole torque
+    // through zero RPM as well.
+    if (Propeller->IsBidirectional()) EnginePower = Torque * Propeller->GetShaftOmega();
+  }
   HP = EnginePower / hptowatts * NMtoftpound;  // units[HP]
   LoadThrusterInputs();
   Thruster->Calculate(EnginePower);
