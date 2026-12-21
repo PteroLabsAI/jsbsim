@@ -40,6 +40,7 @@ INCLUDES
 
 #include "FGForce.h"
 #include "math/FGColumnVector3.h"
+#include <memory>
 #include <string>
 
 /*%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -141,6 +142,10 @@ protected:
   int EngineNum;
   FGColumnVector3 vAngularMomentum;
   virtual void Debug(int from);
+
+private:
+  // Shared: a thruster may outlive its FGFDMExec.
+  std::shared_ptr<FGPropertyManager> PropertyManager;
 };
 }
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

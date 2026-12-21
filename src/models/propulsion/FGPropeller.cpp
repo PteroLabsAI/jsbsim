@@ -59,6 +59,7 @@ FGPropeller::FGPropeller(FGFDMExec* exec, Element* prop_element, int num)
   Sense = 1; // default clockwise rotation
   ReversePitch = 0.0;
   Reversed = false;
+  Bidirectional = false;
   Feathered = false;
   Reverse_coef = 0.0;
   GearRatio = 1.0;
@@ -102,7 +103,19 @@ FGPropeller::FGPropeller(FGFDMExec* exec, Element* prop_element, int num)
     ConstantSpeed = (int)prop_element->FindElementValueAsNumber("constspeed");
   if (prop_element->FindElement("reversepitch"))
     ReversePitch = prop_element->FindElementValueAsNumber("reversepitch");
-  while((table_element = prop_element->FindNextElement("table")) != 0) {
+  if (prop_element->FindElement("bidirectional"))
+    Bidirectional = prop_element->FindElementValueAsBoolean("bidirectional");
+  if (Bidirectional) {
+    // Other engines give a power, which does not tell the way to turn.
+    Element* engine_element = prop_element->GetParent()->GetParent();
+    if (IsVPitch() || !engine_element->FindElement("brushless_dc_motor")) {
+      XMLLogException err(prop_element);
+      err << "A <bidirectional> propeller needs a fixed pitch and a <brushless_dc_motor>\n";
+      throw err;
+    }
+  }
+  for (table_element = prop_element->FindElement("table"); table_element;
+       table_element = prop_element->FindNextElement("table")) {
     name = table_element->GetAttributeValue("name");
     try {
       if (name == "C_THRUST") {
@@ -262,8 +275,12 @@ double FGPropeller::Calculate(double EnginePower)
   double Vtip = RPS * Diameter * M_PI;
   HelicalTipMach = sqrt(Vtip*Vtip + Vel*Vel) / in.Soundspeed;
 
-  if (RPS > 0.01) J = Vel / (Diameter * RPS); // Calculate J normally
-  else           J = Vel / Diameter;
+  // A propeller turning backwards pulls the other way and meets the axial flow
+  // from its other side: its J is the mirrored one.
+  const double Direction = sign(RPS);
+
+  if (abs(RPS) > 0.01) J = Vel / (Diameter * RPS); // Calculate J normally
+  else                 J = Vel / Diameter;
 
   PowerAvailable = EnginePower - GetPowerRequired();
 
@@ -280,14 +297,14 @@ double FGPropeller::Calculate(double EnginePower)
   if (CtMach) ThrustCoeff *= CtMach->GetValue(HelicalTipMach);
 
   // Apply optional Reynolds-number correction indexed by RPM
-  if (cThrustRPM) ThrustCoeff *= cThrustRPM->GetValue(RPM);
+  if (cThrustRPM) ThrustCoeff *= cThrustRPM->GetValue(abs(RPM));
 
   // Apply optional ground effect from CT_GROUND_FACTOR table
   if (cGroundFactor) {
     FGColumnVector3 vDown = fdmex->GetPropagate()->GetTl2b()*FGColumnVector3(0., 0., 1.);
     // The slipstream leaves the disk opposite the thrust.
     double wakeDown = -DotProduct(vDown, mT*FGColumnVector3(1., 0., 0.));
-    if (ThrustCoeff < 0.0) wakeDown = -wakeDown;
+    if (Direction*ThrustCoeff < 0.0) wakeDown = -wakeDown;
     GroundFactor = 1.0;
     if (wakeDown > 0.0) {
       double hubAGL = in.H_agl - DotProduct(vDown, vDXYZ);
@@ -296,7 +313,7 @@ double FGPropeller::Calculate(double EnginePower)
     ThrustCoeff *= GroundFactor;
   }
 
-  Thrust = ThrustCoeff*RPS*RPS*D4*rho;
+  Thrust = Direction*ThrustCoeff*RPS*RPS*D4*rho;
 
   // Induced velocity in the propeller disk area. This formula is obtained
   // from momentum theory - see B. W. McCormick, "Aerodynamics, Aeronautics,
@@ -320,8 +337,8 @@ double FGPropeller::Calculate(double EnginePower)
       // The angle made locally by the air flow with respect to the propeller
       // axis is influenced by the induced velocity. This attenuates the
       // influence of a string cross wind and gives a more realistic behavior.
-      double angle = atan2(tangentialVel, Vel+Vinduced);
-      double factor = Sense * P_Factor * angle / tangentialVel;
+      double angle = atan2(tangentialVel, Direction*(Vel+Vinduced));
+      double factor = Direction * Sense * P_Factor * angle / tangentialVel;
       SetActingLocationY( GetLocationY() + factor * localAeroVel(eW));
       SetActingLocationZ( GetLocationZ() + factor * localAeroVel(eV));
     }
@@ -338,15 +355,15 @@ double FGPropeller::Calculate(double EnginePower)
 
     if (Vinplane > 0.0001) {
       double mu;
-      if (RPS > 0.01) mu = Vinplane / (Diameter * RPS);
-      else            mu = Vinplane / Diameter;
+      if (abs(RPS) > 0.01) mu = Vinplane / (Diameter * abs(RPS));
+      else                 mu = Vinplane / Diameter;
       double H = cInPlaneForce->GetValue(mu)*RPS*RPS*D4*rho;
       vFn(eY) = -H*localAeroVel(eV)/Vinplane;
       vFn(eZ) = -H*localAeroVel(eW)/Vinplane;
     }
   }
 
-  vTorque(eX) = -Sense*EnginePower / max(0.01, omega);
+  vTorque(eX) = -Sense*EnginePower / GetShaftOmega();
 
   // The Ixx value and rotation speed given below are for rotation about the
   // natural axis of the engine. The transform takes place in the base class
@@ -354,12 +371,12 @@ double FGPropeller::Calculate(double EnginePower)
 
   FGColumnVector3 vH(Ixx*omega*Sense*Sense_multiplier, 0.0, 0.0);
 
-  if (omega > 0.01) ExcessTorque = PowerAvailable / omega;
-  else             ExcessTorque = PowerAvailable / 1.0;
+  if (omega > 0.01 || Bidirectional) ExcessTorque = PowerAvailable / GetShaftOmega();
+  else                               ExcessTorque = PowerAvailable / 1.0;
 
   RPM = (RPS + ((ExcessTorque / Ixx) / (2.0 * M_PI)) * in.TotalDeltaT) * 60.0;
 
-  if (RPM < 0.0) RPM = 0.0; // Engine won't turn backwards
+  if (RPM < 0.0 && !Bidirectional) RPM = 0.0; // Engine won't turn backwards
 
   // Transform Torque and momentum first, as PQR is used in this
   // equation and cannot be transformed itself.
@@ -368,6 +385,14 @@ double FGPropeller::Calculate(double EnginePower)
   vAngularMomentum = -1.0*(mT*vH);
 
   return Thrust; // return thrust in pounds
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+double FGPropeller::GetShaftOmega(void) const
+{
+  double omega = RPM / 60.0 * 2.0 * M_PI;
+  return sign(omega) * max(0.01, abs(omega));
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -432,10 +457,11 @@ double FGPropeller::GetPowerRequired(void)
   if (CpMach) cPReq *= CpMach->GetValue(HelicalTipMach);
 
   // Apply optional Reynolds-number correction indexed by RPM
-  if (cPowerRPM) cPReq *= cPowerRPM->GetValue(RPM);
+  if (cPowerRPM) cPReq *= cPowerRPM->GetValue(abs(RPM));
 
-  double RPS = RPM / 60.0;
-  double local_RPS = RPS < 0.01 ? 0.01 : RPS;
+  double RPS = abs(RPM) / 60.0;
+  // At rest a bidirectional propeller takes no power, which would start it.
+  double local_RPS = RPS < 0.01 && !Bidirectional ? 0.01 : RPS;
 
   PowerRequired = cPReq*local_RPS*local_RPS*local_RPS*D5*in.Density;
 

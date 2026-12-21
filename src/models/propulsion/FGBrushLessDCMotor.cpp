@@ -127,9 +127,11 @@ void FGBrushLessDCMotor::Calculate(void)
 {
   RunPreFunctions();
 
+  bool Bidirectional = false;
   if (Thruster->GetType() == FGThruster::ttPropeller) {
     ((FGPropeller*)Thruster)->SetAdvance(in.PropAdvance[EngineNumber]);
     ((FGPropeller*)Thruster)->SetFeather(in.PropFeather[EngineNumber]);
+    Bidirectional = ((FGPropeller*)Thruster)->IsBidirectional();
   }
 
   double RPM = Thruster->GetRPM();
@@ -155,9 +157,20 @@ void FGBrushLessDCMotor::Calculate(void)
 
   // EnginePower must be non zero when accelerating from RPM == 0.0
   double EnginePower = ((2 * M_PI) * max(RPM, 0.0001) * Torque) / 60;  //units [#*ft/s]
+  // At the speed the propeller divides by, so that it gets the whole torque
+  // through zero RPM as well.
+  if (Bidirectional) EnginePower = Torque * ((FGPropeller*)Thruster)->GetShaftOmega();
   HP = EnginePower / hptowatts * NMtoftpound;  // units[HP]
   LoadThrusterInputs();
   Thruster->Calculate(EnginePower);
+
+  // A shaft at rest, or passing through it, is turned on by the voltage: up to
+  // its speed without a load, and not at all if the friction is stronger.
+  if (Bidirectional && Thruster->GetRPM() * RPM <= 0.0) {
+    double Way = sign(Thruster->GetRPM());
+    double NoLoadRPM = (Way * V - ZeroTorqueCurrent * CoilResistance) * Kv;
+    Thruster->SetRPM(Way * max(0.0, min(Way * Thruster->GetRPM(), NoLoadRPM)));
+  }
 
   RunPostFunctions();
 }
