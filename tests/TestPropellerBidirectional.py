@@ -27,6 +27,7 @@ from JSBSim_utils import JSBSimTestCase, RunTest
 PROP = 'propulsion/engine[0]/'
 IXX_SLUG_FT2 = 2.5E-5
 MAX_VOLTS = 14.8
+KV = 1160
 COIL_OHM = 0.25
 NO_LOAD_AMPS = 0.5
 THROTTLE = 0.5
@@ -35,7 +36,7 @@ RTOL = 1E-9
 
 BRUSHLESS = f'''<brushless_dc_motor>
         <maxvolts>{MAX_VOLTS}</maxvolts>
-        <velocityconstant>1160</velocityconstant>
+        <velocityconstant>{KV}</velocityconstant>
         <coilresistance>{COIL_OHM}</coilresistance>
         <noloadcurrent>{NO_LOAD_AMPS}</noloadcurrent>
       </brushless_dc_motor>'''
@@ -51,7 +52,8 @@ SAME = ('power-hp', 'propeller-power-ftlbps', 'advance-ratio',
 
 
 class TestPropellerBidirectional(JSBSimTestCase):
-    def load(self, extra=BOTH_WAYS, engine=BRUSHLESS, sense=1, hub='2 3 4'):
+    def load(self, extra=BOTH_WAYS, engine=BRUSHLESS, sense=1, hub='2 3 4',
+             ixx=IXX_SLUG_FT2):
         x, y, z = hub.split()
         with open('prop.xml', 'w') as f:
             f.write(f'''<?xml version="1.0"?>
@@ -70,7 +72,7 @@ class TestPropellerBidirectional(JSBSimTestCase):
       {engine}
       <thruster>
         <propeller version="1.1">
-          <ixx unit="SLUG*FT2">{IXX_SLUG_FT2}</ixx>
+          <ixx unit="SLUG*FT2">{ixx}</ixx>
           <diameter unit="IN">8</diameter>
           <numblades>2</numblades>
           {extra}
@@ -225,7 +227,16 @@ class TestPropellerBidirectional(JSBSimTestCase):
                     self.assertTrue(math.isfinite(fdm[PROP + 'thrust-lbs']))
                 rpm = way * fdm[PROP + 'propeller-rpm']
                 self.assertGreater(rpm, 1000.0)
-                self.assertLess(rpm, THROTTLE * MAX_VOLTS * 1160)
+                self.assertLess(rpm, THROTTLE * MAX_VOLTS * KV)
+
+    def test_throttle_that_flips_every_step_stays_bounded(self):
+        fdm = self.load(ixx=1E-6)  # the shaft's time constant is under a step
+        fdm.run_ic()
+        for _ in range(SETTLE_STEPS):
+            for throttle in (1.0, -1.0):
+                self.run_steps(fdm, throttle, 1)
+                self.assertLess(abs(fdm[PROP + 'propeller-rpm']),
+                                MAX_VOLTS * KV)
 
     def test_tables_before_the_element_are_read(self):
         self.load()
