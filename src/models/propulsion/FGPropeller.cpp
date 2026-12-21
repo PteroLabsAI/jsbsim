@@ -104,7 +104,16 @@ FGPropeller::FGPropeller(FGFDMExec* exec, Element* prop_element, int num)
   if (prop_element->FindElement("reversepitch"))
     ReversePitch = prop_element->FindElementValueAsNumber("reversepitch");
   if (prop_element->FindElement("bidirectional"))
-    Bidirectional = prop_element->FindElementValueAsNumber("bidirectional") != 0.0;
+    Bidirectional = prop_element->FindElementValueAsBoolean("bidirectional");
+  if (Bidirectional) {
+    // Other engines give a power, which does not tell the way to turn.
+    Element* engine_element = prop_element->GetParent()->GetParent();
+    if (IsVPitch() || !engine_element->FindElement("brushless_dc_motor")) {
+      XMLLogException err(prop_element);
+      err << "A <bidirectional> propeller needs a fixed pitch and a <brushless_dc_motor>\n";
+      throw err;
+    }
+  }
   while((table_element = prop_element->FindNextElement("table")) != 0) {
     name = table_element->GetAttributeValue("name");
     try {
@@ -267,7 +276,7 @@ double FGPropeller::Calculate(double EnginePower)
 
   // A propeller turning backwards pulls the other way and meets the axial flow
   // from its other side: its J is the mirrored one.
-  const double Direction = RPS < 0.0 ? -1.0 : 1.0;
+  const double Direction = sign(RPS);
 
   if (abs(RPS) > 0.01) J = Vel / (Diameter * RPS); // Calculate J normally
   else                 J = Vel / Diameter;
@@ -366,9 +375,7 @@ double FGPropeller::Calculate(double EnginePower)
 
   RPM = (RPS + ((ExcessTorque / Ixx) / (2.0 * M_PI)) * in.TotalDeltaT) * 60.0;
 
-  // A bidirectional propeller comes to rest before it turns the other way: the
-  // friction of its motor may hold it there. Any other never turns backwards.
-  if (Bidirectional ? RPM*RPS < 0.0 : RPM < 0.0) RPM = 0.0;
+  if (RPM < 0.0 && !Bidirectional) RPM = 0.0; // Engine won't turn backwards
 
   // Transform Torque and momentum first, as PQR is used in this
   // equation and cannot be transformed itself.
@@ -384,7 +391,7 @@ double FGPropeller::Calculate(double EnginePower)
 double FGPropeller::GetShaftOmega(void) const
 {
   double omega = RPM / 60.0 * 2.0 * M_PI;
-  return omega < 0.0 ? min(-0.01, omega) : max(0.01, omega);
+  return sign(omega) * max(0.01, abs(omega));
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

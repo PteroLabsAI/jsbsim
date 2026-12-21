@@ -213,8 +213,8 @@ whichever way it turns, as the "3D" propellers of model aircraft do. With
 \<bidirectional> set to 1 a brushless DC motor turns it backwards when its
 throttle is negative: its RPM and its thrust are then negative, and its tables
 are read at the mirrored advance ratio \f$J = V/(n D)\f$, \f$n < 0\f$, and at the
-magnitude of its RPM. Other engine types give a power without a direction and
-do not start it backwards.
+magnitude of its RPM. Such a propeller has a fixed pitch, and any other engine
+is refused with it.
 
 The parameters <sense> and <p_factor> must be specified at the parent level i.e.
 in the <thruster> element. This allows to specify different sense and P factor
