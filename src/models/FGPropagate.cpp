@@ -354,13 +354,10 @@ constexpr int MaxNewtonIterations = 20;
 // 1000 rad a step is 240000 rad/s at 240 Hz, beyond any rigid body: faster
 // rates are diverging.
 constexpr double MaxTurnPerStepRad = 1000.0;
-// Newton converges quadratically: a step this small leaves an error far below
-// double precision.
-constexpr double NewtonTolerance = 1E-12;
-// Chosen: m x (J*m) rounds to about 2E-16 times the inertia ratio of the body in
-// a part turning 1 rad, so a correction stalled by rounding is taken up to
-// ratios of 5E7.
-constexpr double RoundingTolerance = 1E-8;
+// Newton converges quadratically: after a correction this small the error is at
+// double precision. m x (J*m) rounds to about 2E-16 times the inertia ratio of
+// the body in a part turning 1 rad, so ratios up to 5E7 get there.
+constexpr double NewtonTolerance = 1E-8;
 
 static FGMatrix33 Skew(const FGColumnVector3& v)
 { return FGMatrix33(0.0, -v(3), v(2), v(3), 0.0, -v(1), -v(2), v(1), 0.0); }
@@ -376,7 +373,6 @@ static FGColumnVector3 MidpointRates(const FGMatrix33& J, const FGColumnVector3&
   const double dt = h / parts;
   for (int part = 0; part < parts; ++part) {
     FGColumnVector3 w2 = w;
-    double lastSize = 0.0;
     for (int iteration = 0;; ++iteration) {
       const FGColumnVector3 m = 0.5 * (w + w2);
       const FGColumnVector3 L = J * m + H;
@@ -393,12 +389,8 @@ static FGColumnVector3 MidpointRates(const FGMatrix33& J, const FGColumnVector3&
       w2 -= step;
       // Rounding scales with the larger rates, wherever the moment takes them.
       const double scale = max(w.Magnitude(), w2.Magnitude());
-      const double size = step.Magnitude();
-      // A correction that stops shrinking has met the rounding of m x L.
-      if (size <= NewtonTolerance * scale
-          || (iteration > 0 && size >= lastSize && size <= RoundingTolerance * scale))
+      if (step.Magnitude() <= NewtonTolerance * scale)
         break;
-      lastSize = size;
     }
     w = w2;
   }
@@ -418,12 +410,12 @@ void FGPropagate::IntegrateMidpoint(double dt)
 
   const FGColumnVector3 w = VState.vPQRi;
   const FGColumnVector3& H = in.vAngularMomentum;
-  // The moment the derivative was computed from, friction included, less the
-  // gyroscopic moment of the rotors, H x w, which the step takes implicitly.
-  const FGColumnVector3 Moment = in.J * in.vPQRidot + w * (in.J * w + H);
+  // Less the gyroscopic moment of the rotors, H x w, which the step takes
+  // implicitly.
+  const FGColumnVector3 Moment = in.Moment + w * H;
   const double spin = w.Magnitude();
   // A strike can spin a resting body up within the step.
-  const double pushedSpin = (w + dt * (in.Jinv * Moment)).Magnitude();
+  const double pushedSpin = (w + dt * (in.J.Inverse() * Moment)).Magnitude();
   // Diverging or NaN rates or moments fail the test and are stepped by Euler,
   // as is a body FGMassBalance has not run for yet (a run before RunIC, a child
   // FDM): its inertia is still zero.

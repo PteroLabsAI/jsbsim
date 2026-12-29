@@ -635,7 +635,7 @@ public:
     FGColumnVector3 vUVWidot;
     FGColumnVector3 vOmegaPlanet;
     FGMatrix33 J;
-    FGMatrix33 Jinv;
+    FGColumnVector3 Moment;
     FGColumnVector3 vAngularMomentum; // of the thrusters, body axes
     // Taken by the position and the attitude alone this step, inertial frame
     // ft/s and body rad/s (FGAccelerations::GetPseudoUVWi).
