@@ -40,5 +40,30 @@ class TestResetAccelerations(JSBSimTestCase):
         for name in ANGULAR:
             self.assertEqual(fdm[name], 0.0, msg=name)
 
+    def test_reset_keeps_stall_hysteresis(self):
+        fdm = self.create_fdm()
+        fdm.load_model('c172p')
+        fdm['ic/h-sl-ft'] = 5000.0
+        fdm['ic/vc-kts'] = 60.0
+        fdm['ic/alpha-deg'] = 25.0  # Above the maximum of <hysteresis_limits>
+        fdm.run_ic()
+        self.assertEqual(fdm['aero/stall-hyst-norm'], 1.0)
+
+        fdm.reset_to_initial_conditions(0)
+        self.assertEqual(fdm['aero/stall-hyst-norm'], 1.0)
+
+    def test_reset_keeps_aero_reference_point_shift(self):
+        fdm = self.create_fdm()
+        fdm.load_model('Concorde')  # It has an <aero_ref_pt_shift_x>
+        fdm['ic/h-sl-ft'] = 30000.0
+        fdm['ic/mach'] = 0.9
+        fdm['ic/alpha-deg'] = 5.0
+        fdm.run_ic()
+        moment = fdm['moments/m-aero-lbsft']
+        self.assertNotEqual(moment, 0.0)
+
+        fdm.reset_to_initial_conditions(0)
+        self.assertAlmostEqual(fdm['moments/m-aero-lbsft']/moment, 1.0)
+
 
 RunTest(TestResetAccelerations)
