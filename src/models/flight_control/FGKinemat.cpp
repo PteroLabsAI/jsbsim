@@ -78,6 +78,7 @@ FGKinemat::FGKinemat(FGFCS* fcs, Element* element)
   }
 
   bind(element, fcs->GetPropertyManager().get());
+  InitialPosition = OutputNodes[0]->getDoubleValue();
 
   Debug(0);
 }
@@ -87,6 +88,16 @@ FGKinemat::FGKinemat(FGFCS* fcs, Element* element)
 FGKinemat::~FGKinemat()
 {
   Debug(1);
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+void FGKinemat::ResetPastStates(void)
+{
+  FGFCSComponent::ResetPastStates();
+
+  // Run() moves on from the position held by the first output property.
+  OutputNodes[0]->setDoubleValue(InitialPosition);
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

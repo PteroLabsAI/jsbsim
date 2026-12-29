@@ -131,10 +131,13 @@ public:
       The routine doing the work.  */
   bool Run (void) override;
 
+  void ResetPastStates(void) override;
+
 private:
   std::vector<double> Detents;
   std::vector<double> TransitionTimes;
   bool  DoScale;
+  double InitialPosition;
 
   void Debug(int from) override;
 };

@@ -120,6 +120,26 @@ class TestKinematic(JSBSimTestCase):
             self.assertAlmostEqual(fdm['gear/gear-cmd-norm'], 0.5)
             self.assertAlmostEqual(fdm['gear/gear-pos-norm'], 0.5)
 
+    def testKinematicReset(self):
+        # The first <kinematic> has no <output>, the <output> of the second one is
+        # a property that no model resets.
+        positions = ('fcs/tef-control', 'systems/hook/tailhook-pos-norm')
+        fdm = CreateFDM(self.sandbox)
+        fdm.load_model('f16')
+        fdm['ic/h-sl-ft'] = 5000.0
+        fdm['ic/vc-kts'] = 200.0
+        fdm.run_ic()
+        initial = [fdm[name] for name in positions]
+        fdm['systems/hook/tailhook-cmd-norm'] = 1.0
+        ExecuteUntil(fdm, 5.0)
+        for name, value in zip(positions, initial):
+            self.assertNotAlmostEqual(fdm[name], value, msg=name)
+
+        fdm['systems/hook/tailhook-cmd-norm'] = 0.0
+        fdm.reset_to_initial_conditions(0)
+        for name, value in zip(positions, initial):
+            self.assertEqual(fdm[name], value, msg=name)
+
     def testKinematicNoScale(self):
         # Test the <nocale/> feature
         script_path = self.sandbox.path_to_jsbsim_file('scripts', 'c1721.xml')
