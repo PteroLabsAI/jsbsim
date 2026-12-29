@@ -123,4 +123,20 @@ class TestTurboProp(JSBSimTestCase):
             fdm.run()
             self.assertEqual(fdm['propulsion/engine/set-running'], 0.0)
 
+    def testResetReleasesTorqueLimiter(self):
+        fdm = self.create_fdm()
+        fdm.load_model('DHC6')
+        fdm.run_ic()
+        limiter = 'propulsion/engine/ielu_intervent'
+        self.assertFalse(fdm[limiter])
+
+        fdm['propulsion/set-running'] = -1
+        while not fdm[limiter]:
+            self.assertLess(fdm.get_sim_time(), 60.0)
+            fdm['fcs/throttle-cmd-norm'] = 1.0
+            fdm.run()
+
+        fdm.reset_to_initial_conditions(0)
+        self.assertFalse(fdm[limiter])
+
 RunTest(TestTurboProp)

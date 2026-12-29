@@ -170,7 +170,6 @@ FGPropeller::FGPropeller(FGFDMExec* exec, Element* prop_element, int num)
     SetCpFactor( prop_element->FindElementValueAsNumber("cp_factor") );
 
   Type = ttPropeller;
-  vTorque.InitMatrix();
   D4 = Diameter*Diameter*Diameter*Diameter;
   D5 = D4*Diameter;
   InitDynamics();
@@ -242,6 +241,7 @@ void FGPropeller::InitDynamics(void)
   Vinduced = 0.0;
   J = ThrustCoeff = HelicalTipMach = PowerRequired = 0.0;
   GroundFactor = 1.0;
+  vTorque.InitMatrix();
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
