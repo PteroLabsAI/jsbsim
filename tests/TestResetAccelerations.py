@@ -40,6 +40,21 @@ class TestResetAccelerations(JSBSimTestCase):
         for name in ANGULAR:
             self.assertEqual(fdm[name], 0.0, msg=name)
 
+    def test_reset_clears_ground_forces(self):
+        # On its wheels, the friction holds the aircraft before the reset.
+        fdm = self.create_fdm()
+        fdm.load_model('c172x')
+        fdm.load_ic('reset00', True)
+        fdm.run_ic()
+        for _ in range(120):
+            fdm.run()
+        ground = [f'forces/fb{axis}-gear-lbs' for axis in 'xyz']
+        self.assertNotEqual(fdm['forces/fbx-gear-lbs'], 0.0)
+
+        fdm.reset_to_initial_conditions(DONT_EXECUTE_RUN_IC)
+        for name in ground:
+            self.assertEqual(fdm[name], 0.0, msg=name)
+
     def test_reset_keeps_stall_hysteresis(self):
         fdm = self.create_fdm()
         fdm.load_model('c172p')

@@ -102,6 +102,8 @@ bool FGAccelerations::InitModel(void)
   vUVWdot.InitMatrix();
   vBodyAccel.InitMatrix();
   vMoments.InitMatrix();
+  vFrictionForces.InitMatrix();
+  vFrictionMoments.InitMatrix();
 
   return true;
 }
