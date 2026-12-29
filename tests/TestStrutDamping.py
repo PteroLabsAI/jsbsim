@@ -56,6 +56,11 @@ FINE_DT = 1/12000
 # second half of SETTLE_S.
 LIGHT_DAMPING_N_M_S = 12.0
 SQUARE_DAMPING_LBS_FT2_S2 = 1.0  # chosen
+# Chosen: a limit of twice the rest load, met from four times the rest depth
+LIMIT_SAGS = 2
+LIMITED_START_SAGS = 4
+# The body force is off the vertical by the cosine of a tilt under 1 deg
+LIMIT_TOLERANCE = 1E-3
 KICK_P_RAD_S = 0.5
 SETTLE_S = 1.0
 SOFT_RUN_S = 0.25
@@ -212,6 +217,29 @@ class TestStrutDamping(JSBSimTestCase):
             compression = fdm[f'contact/unit[{i}]/compression-ft']
             self.assertAlmostEqual(4*SPRING_LBS_FT*compression/weight, 1.0,
                                    delta=1E-5)
+
+    def test_maximum_force_holds_spring_and_damper_together(self):
+        # Pushed out from LIMITED_START_SAGS deep, a contact gives the limit as
+        # long as its spring, less what the damper takes off on the rebound, asks
+        # for more.
+        fdm = self.quad(coefficients(LIGHT_DAMPING_N_M_S),
+                        start_sag_m=LIMITED_START_SAGS*SAG_M)
+        limit = LIMIT_SAGS*SPRING_LBS_FT*SAG_M/FT_TO_M
+        fdm['ground/maximum-force-lbs'] = limit
+        rebounds = 0
+        while True:
+            fdm.run()
+            units = [f'contact/unit[{i}]' for i in range(4)]
+            speeds = [fdm[f'{u}/compression-velocity-fps'] for u in units]
+            asked = [SPRING_LBS_FT*fdm[f'{u}/compression-ft']
+                     + LIGHT_DAMPING_N_M_S/N_M_PER_LBS_FT*v
+                     for u, v in zip(units, speeds)]
+            if min(asked) <= limit:
+                break
+            rebounds += max(speeds) < 0
+            self.assertAlmostEqual(-fdm['forces/fbz-gear-lbs']/(4*limit), 1.0,
+                                   delta=LIMIT_TOLERANCE)
+        self.assertGreater(rebounds, 0)
 
     def test_soft_damper_matches_explicit(self):
         # A strut_force function without a spring_coeff stays explicit

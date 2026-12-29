@@ -410,6 +410,8 @@ private:
   void ComputeSteeringAngle(void);
   void ComputeSlipAngle(void);
   void ComputeSideForceCoefficient(void);
+  /// The spring and the damper of this step are a row of the friction solve.
+  bool IsSolvedWithFriction(void) const;
   void ComputeVerticalStrutForce(void);
   void ComputeGroundFrame(void);
   void ComputeJacobian(const FGColumnVector3& vWhlContactVec);

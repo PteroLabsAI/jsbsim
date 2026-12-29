@@ -659,6 +659,14 @@ void FGLGear::ComputeSideForceCoefficient(void)
 // possibly give a "rebound damping factor" that differs from the compression
 // case.
 
+bool FGLGear::IsSolvedWithFriction() const
+{
+  return implicitDamping && compressLength > 0.0 && in.TotalDeltaT > 0.0
+      && !fdmex->GetTrimStatus();
+}
+
+//%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 void FGLGear::ComputeVerticalStrutForce()
 {
   if (fStrutForce)
@@ -686,7 +694,8 @@ void FGLGear::ComputeVerticalStrutForce()
     }
 
     StrutForce = min(springForce + dampForce, (double)0.0);
-    if (StrutForce < -maximumForce) {
+    // Solved with the friction, the spring and the damper are held to it together
+    if (StrutForce < -maximumForce && !IsSolvedWithFriction()) {
       StrutForce = -maximumForce;
       compressLength = -StrutForce / kSpring;
     }
@@ -715,7 +724,7 @@ double FGLGear::GetStaticStrutForce(double compression)
   if (compression <= 0.0)
     return 0.0;
   if (!fStrutForce)
-    return min(-compression * kSpring, 0.0);
+    return -min(compression * kSpring, maximumForce);
 
   // The function reads the compression and its velocity through the
   // properties tied to them, so they are set for it and then restored, also
@@ -759,8 +768,7 @@ void FGLGear::ComputeJacobian(const FGColumnVector3& vWhlContactVec)
   // compressSpeed, it is zero in trim and at dt = 0. A strut_force function
   // has only its spring here, with the stiffness its spring_coeff declares,
   // read at this step's compression when that is a law.
-  if (implicitDamping && compressLength > 0.0 && in.TotalDeltaT > 0.0
-      && !fdmex->GetTrimStatus()) {
+  if (IsSolvedWithFriction()) {
     double strutPerNormal2 = StrutPerNormal * StrutPerNormal;
     // Same bound as the clamp of compressSpeed at compressLength/TotalDeltaT
     double maxStrutSpeed = compressLength / in.TotalDeltaT;
@@ -785,6 +793,11 @@ void FGLGear::ComputeJacobian(const FGColumnVector3& vWhlContactVec)
     // The strut pushes but never pulls
     DamperMultiplier.Min = -min(DamperMultiplier.NormalBase,
                                 damping[1] * maxStrutSpeed / StrutPerNormal);
+    // Below zero where the spring alone is over the limit
+    if (!fStrutForce && maximumForce + StrutForce < DamperMultiplier.Max * StrutPerNormal) {
+      DamperMultiplier.Max = (maximumForce + StrutForce) / StrutPerNormal;
+      DamperMultiplier.Min = min(DamperMultiplier.Min, DamperMultiplier.Max);
+    }
     DamperMultiplier.value = Constrain(DamperMultiplier.Min,
                                        DamperMultiplier.value,
                                        DamperMultiplier.Max);

@@ -96,6 +96,12 @@ public:
     TS_ASSERT_EQUALS(right->GetCompLen(), length);
     TS_ASSERT_EQUALS(right->GetCompVel(), speed);
 
+    // At rest too a strut pushes no more than the ground's maximum force.
+    const double limit = 0.5 * spring * compressions[0];
+    reactions->SetMaximumForce(limit);
+    fdmex.Run();
+    TS_ASSERT_DELTA(left->GetStaticStrutForce(compressions[0]), -limit, tolerance);
+
     std::filesystem::remove_all(dir);
   }
 };
