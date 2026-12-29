@@ -569,6 +569,30 @@ class TestActuator(JSBSimTestCase):
                 self.assertAlmostEqual(fdm[self.output_prop], 0.0)
                 self.assertTrue(fdm[self.saturated_prop])
 
+    def test_reset_starts_over(self):
+        # After a reset, as after a load, a rate limited actuator is not
+        # saturated and starts from its input.
+        tree, flight_control_element, actuator_element = self.prepare_actuator()
+        flight_control_element.findall('property')[-1].attrib['value'] = '1.0'
+        actuator_element.find('clipto/min').text = '-1.0'
+        actuator_element.find('clipto/max').text = '1.0'
+        saturated_prop = actuator_element.attrib['name']+'/saturated'
+        tree.write(os.path.join('aircraft', self.aircraft_name,
+                                self.aircraft_name+'.xml'))
+
+        fdm = self.create_fdm()
+        fdm.set_aircraft_path('aircraft')
+        fdm.load_script(self.script_path)
+        fdm.run_ic()
+        self.assertEqual(fdm[self.output_prop], 1.0)
+        self.assertTrue(fdm[saturated_prop])
+
+        DONT_EXECUTE_RUN_IC = 2
+        fdm.reset_to_initial_conditions(DONT_EXECUTE_RUN_IC)
+        self.assertFalse(fdm[saturated_prop])
+        fdm.run_ic()
+        self.assertEqual(fdm[self.output_prop], 1.0)
+
     # Regression test for the bug reported in issue #200
     # JSBSim crashes when "fail hardover" is set while no <clipto> element is
     # specified.

@@ -138,6 +138,7 @@ void FGActuator::ResetPastStates(void)
 
   PreviousOutput = PreviousHystOutput = PreviousRateLimOutput
     = PreviousLagInput = PreviousLagOutput = Output = 0.0;
+  initialized = saturated = false;
 }
 
 //%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
